@@ -183,7 +183,7 @@ class PushTest(RepositoryTest):
 
     def test_a_refused_push_fails_at_once(self):
         hook = self.origin / "hooks" / "pre-receive"
-        hook.write_text("#!/bin/sh\necho protected branch >&2\nexit 1\n", encoding="utf-8", newline="\n")
+        hook.write_bytes(b"#!/bin/sh\necho protected branch >&2\nexit 1\n")  # LF everywhere; no newline= in Python 3.9
         hook.chmod(0o755)
         runs = []
 
