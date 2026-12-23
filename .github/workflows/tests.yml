@@ -27,6 +27,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: generate.py matches its source
         run: python tools/build_generator.py --check
+      - name: The published schema matches the card metadata
+        run: python tools/build_schema.py --check
       - run: python -m unittest -v
 
   # Runs the Action of this commit. No secret and no write access: nothing is committed or pushed.

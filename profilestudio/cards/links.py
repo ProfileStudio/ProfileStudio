@@ -4,13 +4,13 @@ GitHub shows an SVG as <img>, where links do nothing, so README.md wraps each im
 The generic icons are original drawings. See openspec/changes/archive/2026-12-23-add-social-links/design.md.
 """
 import re
-import sys
 import unicodedata
 from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 
 from ..card import Card, src
 from ..drawing import M, bevel, esc, icon_chip_text_width, svg, t
+from ..hints import suggestion
 from ..icons import Icon, icon_mark, load_icons
 from ..state import ctx
 
@@ -86,28 +86,43 @@ def link_destination(url):
     return None
 
 
-def check_links(links):
-    """The links of profile.json, checked. Any entry that is not right stops the run."""
+def link_errors(cfg):
+    """What is wrong with "links", as (path, message) pairs."""
+    links = cfg.get("links")
     if not isinstance(links, list):
-        sys.exit('links: use a list, such as [{"type": "website", "url": "https://example.com"}].')
-    out, seen = [], {}
+        yield "links", 'links: use a list, such as [{"type": "website", "url": "https://example.com"}].'
+        return
     for i, entry in enumerate(links):
         where = f"links[{i}]"
-        if not isinstance(entry, dict) or set(entry) - {"type", "url", "label"}:
-            sys.exit(f'{where}: use {{"type": ..., "url": ..., "label": ...}} (label is optional), not {entry!r}.')
+        shape = f'{where}: use {{"type": ..., "url": ..., "label": ...}} (label is optional), not {entry!r}.'
+        if not isinstance(entry, dict):
+            yield where, shape
+            continue
         kind, url, label = entry.get("type"), entry.get("url"), entry.get("label")
+        for key in entry:
+            if key not in ("type", "url", "label") and not key.startswith("_"):
+                yield f"{where}.{key}", shape + suggestion(key, ("type", "url", "label"))
         if not isinstance(kind, str) or kind not in LINK_TYPES:
-            sys.exit(f"{where}: unknown type {kind!r}; use one of: {', '.join(LINK_TYPES)}.")
-        where += f" ({kind})"
+            yield f"{where}.type", (f"{where}: unknown type {kind!r}; use one of: {', '.join(LINK_TYPES)}."
+                                    f"{suggestion(kind, LINK_TYPES)}")
+        else:
+            where += f" ({kind})"
         if not isinstance(url, str) or link_destination(url) is None:
-            sys.exit(f"{where}: {url!r} is not allowed; use an https:// URL or mailto:you@example.com, "
-                     "without spaces.")
+            yield f"links[{i}].url", (f"{where}: {url!r} is not allowed; use an https:// URL or "
+                                      "mailto:you@example.com, without spaces.")
         if label is not None and not (isinstance(label, str) and label.strip()
                                       and all(link_character_allowed(c, True) for c in label)):
-            sys.exit(f"{where}: the label must be one line of text, not {label!r}.")
+            yield f"links[{i}].label", f"{where}: the label must be one line of text, not {label!r}."
+
+
+def profile_links(links):
+    """The links of profile.json, already checked by link_errors(), with the file of each."""
+    out, seen = [], {}
+    for entry in links:
+        kind, label = entry["type"], entry.get("label")
         seen[kind] = seen.get(kind, 0) + 1
         number = f"-{seen[kind]}" if seen[kind] > 1 else ""
-        out.append(Link(kind, url, (label or "").strip(), f"social-{kind}{number}.svg"))
+        out.append(Link(kind, entry["url"], (label or "").strip(), f"social-{kind}{number}.svg"))
     return out
 
 
@@ -151,7 +166,7 @@ def link_button(link, icon):
 
 
 def build_links(cfg):
-    links = check_links(cfg["links"])
+    links = profile_links(cfg["links"])
     brands = [LINK_SLUGS.get(k.kind, k.kind) for k in links if not LINK_TYPES[k.kind][1]]
     logos = load_icons(brands) if brands else {}  # generic icons need no network
     out = {}
@@ -168,7 +183,7 @@ def build_links(cfg):
 
 def links_readme(cfg):
     """One <a> per line, with nothing but the image inside: GitHub would underline a space there."""
-    links = check_links(cfg["links"])
+    links = profile_links(cfg["links"])
     if not links:
         return []
     height = LINK_HEIGHT + 2 * M
@@ -192,15 +207,20 @@ LINKS_CARD = Card(
     name="Links",
     build=build_links,
     readme=links_readme,
+    check=link_errors,
     options={
         "links": {
             "type": "array", "default": [],
             "description": "Contact and social links, shown as buttons under the header. An email "
                            "address written here is public.",
             "items": {"type": "object", "required": ["type", "url"], "additionalProperties": False,
-                      "properties": {"type": {"type": "string", "enum": list(LINK_TYPES)},
-                                     "url": {"type": "string", "description": "https:// or mailto: only."},
-                                     "label": {"type": "string"}}},
+                      "patternProperties": {"^_": {}},
+                      "properties": {
+                          "type": {"type": "string", "enum": list(LINK_TYPES),
+                                   "description": "The service; it chooses the icon and the default name."},
+                          "url": {"type": "string", "pattern": r"^([Hh][Tt][Tt][Pp][Ss]://|[Mm][Aa][Ii][Ll][Tt][Oo]:)\S+$",
+                                  "description": "https:// or mailto: only."},
+                          "label": {"type": ["string", "null"], "description": "Name on the button."}}},
         },
     },
 )

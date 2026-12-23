@@ -1,8 +1,7 @@
 """Config tests: an invalid profile.json stops the run with a message that says what to fix.
 
 "Clear" means the generator exits with its own message (SystemExit) that names the problem. A
-Python traceback does not count: those cases are expected failures, one per missing check, and the
-planned profile.json validation (openspec/changes/add-profile-schema) should turn them green.
+Python traceback does not count. tests/test_schema.py covers the list of errors and the schema.
 """
 import json
 import unittest
@@ -90,9 +89,8 @@ class InvalidValueTest(ConfigTest):
             support.run_generator(data)
 
     def test_image_in_an_unsupported_format(self):
-        """A traceback, but its last line says what to do."""
-        with self.assertRaisesRegex(ValueError, "portrait must be a JPEG, PNG or WebP file"):
-            run({"portrait": "data/me.gif"}, files={"data/me.gif": b"GIF89a" + b"\x00" * 40})
+        self.assert_exits(("portrait", "portrait must be a JPEG, PNG or WebP file"),
+                          {"portrait": "data/me.gif"}, files={"data/me.gif": b"GIF89a" + b"\x00" * 40})
 
 
 class AcceptedValueTest(ConfigTest):
@@ -113,55 +111,40 @@ class AcceptedValueTest(ConfigTest):
         self.assertIn("assets/header.svg", run({"_todo": "pick a theme"}).outputs)
 
 
-class MissingCheckTest(ConfigTest):
-    """Each of these ends today in a Python traceback, or is accepted in silence."""
+class CheckedBeforeTheRunTest(ConfigTest):
+    """Each of these used to end in a Python traceback, or to be accepted in silence."""
 
-    @unittest.expectedFailure
     def test_missing_profile_file(self):
-        """FileNotFoundError."""
         self.assert_exits("profile.json", profile_text=False)
 
-    @unittest.expectedFailure
     def test_profile_that_is_not_json(self):
-        """json.JSONDecodeError."""
         self.assert_exits("profile.json", profile_text='{"login": "x",}')
 
-    @unittest.expectedFailure
     def test_missing_login(self):
-        """KeyError: 'login'."""
         self.assert_exits("login", remove=("login",))
 
-    @unittest.expectedFailure
     def test_unknown_language(self):
-        """KeyError: 'fr'."""
         self.assert_exits(("lang", "fr"), {"lang": "fr"})
 
-    @unittest.expectedFailure
     def test_empty_project_list(self):
-        """ValueError from max() of nothing."""
         self.assert_exits("projects", {"projects": []})
 
-    @unittest.expectedFailure
     def test_unknown_project_kind(self):
-        """Accepted: the status dot gets an unknown class and is drawn black in both modes."""
         projects = support.load_fixture("small")["config"]["projects"]
         projects[0]["kind"] = "production"
         self.assert_exits("kind", {"projects": projects})
 
-    @unittest.expectedFailure
     def test_override_section_of_the_wrong_type(self):
-        """AttributeError: 'list' object has no attribute 'items'."""
         self.assert_exits("theme_overrides.languages", {"theme_overrides": {"languages": ["Python"]}})
 
-    @unittest.expectedFailure
     def test_missing_image_file(self):
-        """FileNotFoundError."""
         self.assert_exits("portrait", {"portrait": "data/nope.png"})
 
-    @unittest.expectedFailure
     def test_readme_false_in_a_folder_without_readme(self):
-        """FileNotFoundError: the preview is built from README.md even when none is written."""
-        self.assertIn("assets/header.svg", run({"readme": False}).outputs)
+        out = run({"readme": False})
+        self.assertIn("assets/header.svg", out.outputs)
+        self.assertNotIn("README.md", out.outputs)
+        self.assertIn('src="data:image/svg+xml;base64,', out.text("preview.html"))
 
 
 class ReadmeOffTest(unittest.TestCase):

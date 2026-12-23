@@ -10,6 +10,10 @@ from .state import ctx
 
 
 def build_readme(cfg):
+    (ctx.root / "README.md").write_text(readme_text(cfg), encoding="utf-8")
+
+
+def readme_text(cfg):
     """README.md built from profile.json, so texts live in one place."""
     out, section = [], ""
     for card in CARDS:
@@ -31,7 +35,7 @@ def build_readme(cfg):
                    f'alt="{esc(ctx.text["made_alt"])}" title="{esc(ctx.text["made_alt"])}"></a></p>')
     else:
         out.append(f"<sub>{ctx.text['footer']}</sub>")
-    (ctx.root / "README.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    return "\n".join(out) + "\n"
 
 
 PREVIEW = """<!doctype html>
@@ -51,13 +55,15 @@ a{color:inherit}
 """
 
 
-def build_preview():
+def build_preview(cfg):
     """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
     def inline(m):
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
-    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, (ctx.root / "README.md").read_text(encoding="utf-8"))
+    path = ctx.root / "README.md"  # with "readme": false there may be none: preview what it would say
+    text = path.read_text(encoding="utf-8") if path.is_file() else readme_text(cfg)
+    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, text)
     out = []
     for line in readme.splitlines():
         m = re.match(r"##\s+(.*)", line)

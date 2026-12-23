@@ -12,6 +12,7 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 | `plugin/skills/github-profile/SKILL.md` | The agent flow: questions, preview, publish, backups |
 | `profilestudio/` | Source of the generator: `data/profile.json` → `assets/*.svg`, `README.md`, `preview.html`. One module per card in `cards/`, listed in `registry.py` |
 | `tools/build_generator.py` | Bundles `profilestudio/` into `generate.py` |
+| `tools/build_schema.py`, `schema/` | Writes `schema/profile.schema.json` from the card options. **Generated: never edit it** |
 | `action.yml`, `action/refresh.py` | The refresh GitHub Action (`@v2`); release process in `CONTRIBUTING.md` |
 | `plugin/skills/github-profile/scripts/generate.py` | The bundle that users run. **Generated: never edit it**; edit `profilestudio/` and rebuild |
 | `plugin/skills/github-profile/scripts/backup.py` | `backup/*` branches: create, list, restore |
@@ -37,6 +38,7 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 
 ```bash
 python tools/build_generator.py              # after touching profilestudio/; --check only compares
+python tools/build_schema.py                 # after touching card options; --check only compares
 python plugin/skills/github-profile/scripts/generate.py --root <profile-folder>   # needs `gh auth login`
 python -m unittest                           # the test suite: no network, no token
 python -m tests.update_snapshots             # only when the output is meant to change
