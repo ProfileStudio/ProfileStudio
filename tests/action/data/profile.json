@@ -1,0 +1,20 @@
+{
+  "login": "octocat",
+  "name": "The Octocat",
+  "role": "CI run of the Action",
+  "bio": "A public account, so the workflow token is enough to draw its cards.",
+  "pills": ["Git", "GitHub Actions"],
+  "projects": [
+    {
+      "repo": "octocat/Hello-World",
+      "title": "Hello World",
+      "label": "DEMO",
+      "desc": "The first repository of a public account.",
+      "stack": ["Git"],
+      "status": "Public",
+      "kind": "proto"
+    }
+  ],
+  "toolkit": [{ "label": "Delivery", "items": ["Git", "GitHub Actions"] }],
+  "toolkit_icons": false
+}

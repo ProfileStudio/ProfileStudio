@@ -57,7 +57,7 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
 - **Language stack** by bytes of code, and your **toolkit** grouped by area, with each tool's logo.
 - **Contribution heatmap** for the last 52 weeks, with active weeks, current and longest streak.
 - English or Spanish, `README.md` generated from one `profile.json`, and an optional weekly
-  refresh workflow.
+  refresh with a GitHub Action.
 
 ## Quick start with Claude Code
 
@@ -160,9 +160,7 @@ The generator warns when a color is hard to read. All keys:
   no API for it.
 - **Private work** shows in the heatmap only if you enable "Include private contributions on my
   profile" in your settings.
-- **Weekly refresh**: `templates/update-profile.yml` runs only when the repo has a `PROFILE_TOKEN`
-  secret, a read-only token you create. The default Actions token sees public activity only and
-  would lower your numbers. Without it, refresh by running the generator and pushing.
+- **Weekly refresh**: see [below](#weekly-refresh).
 - **Images look old after a push?** Each image path carries a hash of the file (`?v=…`), so new
   cards show at once; if one does not, reload with Ctrl+F5.
 - **"Made with" badge**: a small badge at the bottom right, in your theme's colors, links back to
@@ -174,6 +172,33 @@ The generator warns when a color is hard to read. All keys:
 - **Toolkit logos** come from [simple-icons](https://github.com/simple-icons/simple-icons) (CC0-1.0)
   and are trademarks of their owners. Only the ones you use are downloaded, once, into `data/icons/`.
   `"toolkit_icons"` chooses text color (default), `"brand"` colors or `false`.
+
+## Weekly refresh
+
+The `ProfileStudio/ProfileStudio@v2` Action regenerates your cards with the latest 2.x generator and
+commits only when they changed. The skill sets it up; by hand, save
+[`refresh-action.yml`](plugin/skills/github-profile/templates/refresh-action.yml) as
+`.github/workflows/update-profile.yml`. **Until the `v2` tag is published**, use
+[`update-profile.yml`](plugin/skills/github-profile/templates/update-profile.yml), which runs the
+`scripts/generate.py` of your repository.
+
+It needs a `PROFILE_TOKEN` secret: a read-only token you create (a fine-grained one with access to
+public repositories, plus Contents: read on private featured ones). The workflow's own
+`GITHUB_TOKEN` only belongs to your profile repository and could publish lower numbers, so it is used
+just to push. Without the secret the run is skipped with a warning.
+
+| Input | Default | |
+|---|---|---|
+| `token` | | The read-only token. Required |
+| `path` | `.` | Folder with `data/profile.json` |
+| `commit` | `true` | `false` only generates |
+| `commit-message` | `chore: refresh profile cards` | |
+
+Outputs: `changed`, `skipped` and `commit` (SHA of the pushed commit). A commit holds only `assets/`,
+`README.md` and `data/icons/`. "Updated" on the signal card is the day that card last changed. The
+idea of refreshing through an Action comes from
+[github-readme-stats-action](https://github.com/stats-organization/github-readme-stats-action) and
+[metrics](https://github.com/lowlighter/metrics) (both MIT).
 
 Known pitfalls and how they were solved:
 [`lessons.md`](plugin/skills/github-profile/reference/lessons.md).
@@ -188,8 +213,9 @@ plugin/skills/github-profile/
 ├── scripts/generate.py                  generator (standard library only), built from profilestudio/
 ├── scripts/frames.py                    GIF → animated sprite sheet (Pillow)
 ├── scripts/cutout.py                    removes a dark background (Pillow + numpy)
-├── templates/                           profile.example.json, workflow, .gitignore
+├── templates/                           profile.example.json, workflows, .gitignore
 └── reference/                           configuration, lessons, style screenshots
+action.yml, action/                      the refresh GitHub Action
 profilestudio/                           source of the generator, one module per card
 tools/build_generator.py                 bundles profilestudio/ into generate.py
 tests/                                   test suite; see CONTRIBUTING.md

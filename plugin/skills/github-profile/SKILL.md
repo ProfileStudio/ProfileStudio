@@ -23,7 +23,8 @@ an earlier version of their profile, go to step 8.
 | `scripts/cutout.py` | Removes a solid dark background from a still illustration (Pillow + numpy). |
 | `scripts/backup.py` | Backs up the profile repository to `backup/<date>` branches, lists and restores them (git only). |
 | `templates/profile.example.json` | Starting point for `data/profile.json`. |
-| `templates/update-profile.yml` | Optional weekly refresh workflow (needs a `PROFILE_TOKEN` secret). |
+| `templates/refresh-action.yml` | Optional weekly refresh with the ProfileStudio Action (needs a `PROFILE_TOKEN` secret). |
+| `templates/update-profile.yml` | The same with a copied generator, for when the Action is not released yet. |
 | `templates/gitignore` | Copy as `.gitignore`. |
 | `reference/configuration.md` | Every `profile.json` key. |
 | `reference/styles/<theme>-<dark|light>.jpg` | Screenshots of the 13 themes, to show the user in step 3. |
@@ -273,9 +274,43 @@ Each item is public. List them, ask once, run only what they approve.
    already does this on its own.
 2. Missing descriptions or topics on the featured repos: `gh repo edit <owner>/<repo> --description "..." --add-topic a,b`.
    If a repo already has a description, ask before replacing it.
-3. Weekly refresh: copy `templates/update-profile.yml` to `.github/workflows/`. It does nothing until
-   they add a `PROFILE_TOKEN` secret (a read-only token they create themselves). If they already have
-   an older copy, replace it, so new logos get committed too.
+3. Weekly refresh: a workflow in `.github/workflows/update-profile.yml`, offered as described below.
+
+### Weekly refresh
+
+Pick the template first. The Action is usable only once its tag exists:
+
+```bash
+gh api repos/ProfileStudio/ProfileStudio/git/ref/tags/v2
+```
+
+- It answers with the tag: copy `templates/refresh-action.yml` to `.github/workflows/update-profile.yml`.
+  The workflow runs the current generator of ProfileStudio, so improvements arrive by themselves;
+  `scripts/generate.py` stays for local previews.
+- `Not Found` or any other error: copy `templates/update-profile.yml` there instead, which runs their
+  own `scripts/generate.py`. Never write a reference to a tag you could not read.
+- Their `scripts/generate.py` is a fork (see "Own colors"): keep `update-profile.yml`, since the
+  Action would ignore their changes.
+
+**They already have the copied workflow** (`python scripts/generate.py` inside it): when the tag
+exists, offer to replace that file with `refresh-action.yml`. Same file name, same `PROFILE_TOKEN`
+secret; keep their schedule if they changed it, and tell them about any other step of theirs that the
+replacement would drop. Without the tag, replace an older copy with the current `update-profile.yml`
+and update `scripts/generate.py`, so it commits only real changes and new logos too.
+
+**Explain the token** when you offer it. The workflow does nothing until they add a secret named
+`PROFILE_TOKEN` to the profile repository (Settings → Secrets and variables → Actions), with a token
+they create and paste themselves; never ask for it or handle it.
+
+- Recommended: a fine-grained personal access token, read-only. "Public repositories" is enough; for
+  private featured repositories, select them with Contents: read (Metadata: read comes with it).
+- The workflow's own `GITHUB_TOKEN` is not enough: it belongs to the profile repository only and
+  sees the rest as a stranger would, so numbers could drop. It is used just to push
+  (`permissions: contents: write`).
+- After the first run (Actions → Refresh profile cards → Run workflow), compare the numbers with the
+  local preview. Tokens expire: an expired one makes the run fail, and GitHub emails them.
+- "Updated" on the signal card is the day that card last changed, not the last run. GitHub pauses
+  schedules of public repositories after 60 days without activity; the Actions tab turns them on again.
 
 Only the user can do these (say so; do not try):
 - Pin repositories: profile → "Customize your pins" (no API).

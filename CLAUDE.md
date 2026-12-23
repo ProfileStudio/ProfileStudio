@@ -12,6 +12,7 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 | `plugin/skills/github-profile/SKILL.md` | The agent flow: questions, preview, publish, backups |
 | `profilestudio/` | Source of the generator: `data/profile.json` → `assets/*.svg`, `README.md`, `preview.html`. One module per card in `cards/`, listed in `registry.py` |
 | `tools/build_generator.py` | Bundles `profilestudio/` into `generate.py` |
+| `action.yml`, `action/refresh.py` | The refresh GitHub Action (`@v2`); release process in `CONTRIBUTING.md` |
 | `plugin/skills/github-profile/scripts/generate.py` | The bundle that users run. **Generated: never edit it**; edit `profilestudio/` and rebuild |
 | `plugin/skills/github-profile/scripts/backup.py` | `backup/*` branches: create, list, restore |
 | `plugin/skills/github-profile/scripts/cutout.py` | Optional background removal (Pillow) |

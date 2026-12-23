@@ -56,6 +56,32 @@ there. Import names from other modules with `from .module import name`. Give top
 other module uses (`TALKS_CARD`, `build_talks`). Read shared values through `ctx`, without `global`.
 Only the standard library, and nothing newer than Python 3.9.
 
+## Releases and the GitHub Action
+
+`action.yml` and `action/refresh.py` are the Action users call as `ProfileStudio/ProfileStudio@v2`.
+It runs the `generate.py` of the same commit, so what a tag holds is what they get every week. A
+release is tagged with the plugin version, and the major tag `v2` moves to the latest 2.x release.
+
+1. In a pull request, set `version` in `plugin/.claude-plugin/plugin.json` and update `README.md` and
+   `README.es.md`.
+2. After the merge, with `main` checked out and CI green:
+
+   ```bash
+   git tag -a v2.1.0 -m "v2.1.0"
+   git push origin v2.1.0
+   git tag -f v2 v2.1.0
+   git push -f origin v2     # the only forced push: it moves the major tag, never a branch
+   ```
+
+3. Create the GitHub release from the `vX.Y.Z` tag.
+
+Never move a `vX.Y.Z` tag. A change that would break existing workflows (an input removed or renamed,
+more permissions needed, a `profile.json` that stops working) waits for the next major tag. To undo a
+bad release, point `v2` back to the previous one.
+
+The Action pins `actions/setup-python` to a commit SHA; to update it, take the SHA of the new release
+tag (`git ls-remote https://github.com/actions/setup-python refs/tags/vX.Y.Z`) and update the comment.
+
 ## Tests
 
 From the repository root, with Python 3.9 or newer and nothing to install:
@@ -75,6 +101,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_config.py` | Invalid `profile.json` values stop with a clear message |
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |
 | `tests/test_bundle.py` | `generate.py` matches `profilestudio/` and works alone; what the build rejects; card metadata |
+| `tests/test_refresh.py` | What the GitHub Action commits and pushes, against temporary git repositories |
 
 An **expected failure** is a known bug of the generator, explained in the test's docstring. When you
 fix one, the run reports "unexpected success": remove the decorator (and, for a layout bug, its

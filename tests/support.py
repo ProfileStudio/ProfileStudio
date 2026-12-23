@@ -205,6 +205,16 @@ def run_generator(fixture, files=None, profile_text=None, name="fixture", icons=
     return Result(outputs, out.getvalue(), module, fake, cache)
 
 
+def run_in(root, fixture, today=None):
+    """Runs main() on an existing profile folder, on a given day (default: the fixture's)."""
+    module = load_generator()
+    install(module, FakeGitHub(fixture), dt.date.fromisoformat(today or fixture["today"]))
+    with mock.patch.object(sys, "argv", ["generate.py", "--root", str(root)]), \
+            mock.patch.object(urllib.request, "urlopen", _no_network), \
+            contextlib.redirect_stdout(io.StringIO()):
+        module.main()
+
+
 # ───────────────────────── header images ─────────────────────────
 # The generator only reads the size from the file header and inlines the bytes, so these are the
 # smallest files with a valid header. Built here to keep binary files out of the repository.
