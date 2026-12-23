@@ -14,6 +14,36 @@ without a UTF-8 BOM.
 | `bio` | string | Two or three short sentences, about 180 characters. |
 | `pills` | string[] | 4 to 6 short tags under the bio. |
 
+## Links
+
+`links` is a list of contact and social links, shown as a row of buttons under the header. Without it
+(the default, `[]`) nothing changes.
+
+```json
+"links": [
+  { "type": "website", "url": "https://example.com" },
+  { "type": "linkedin", "url": "https://www.linkedin.com/in/you" },
+  { "type": "email", "url": "mailto:you@example.com", "label": "Write me" }
+]
+```
+
+| Key | Notes |
+|---|---|
+| `type` | **Required.** One of the types below; it chooses the icon and the default name. |
+| `url` | **Required.** `https://` or `mailto:` only, without spaces. Anything else stops the run, naming the entry. |
+| `label` | Name shown on the button instead of the default one. Long names are cut; `alt` and `title` keep them whole. |
+
+- With a generic icon drawn by the generator: `website`, `blog`, `email`, `rss`, `portfolio`, `link`
+  and `linkedin` (simple-icons removed its logo, so it gets a briefcase).
+- With the logo from simple-icons, cached in `data/icons/` like the toolkit ones: `github`, `gitlab`,
+  `codeberg`, `x`, `bluesky`, `mastodon`, `threads`, `facebook`, `instagram`, `tiktok`, `youtube`,
+  `twitch`, `discord`, `telegram`, `whatsapp`, `reddit`, `stackoverflow`, `devto`, `medium`,
+  `hashnode`, `substack`, `kaggle`, `orcid`, `npm`, `nuget`, `kofi`, `patreon`, `buymeacoffee`.
+  A logo that cannot be had shows the generic link icon.
+- **An email address written here is public**, in the README and in `data/profile.json`.
+- Each button is `assets/social-<type>.svg` (`-2`, `-3` for repeats). When a link goes, the next run
+  deletes its file; only files the generator made are deleted.
+
 ## Style
 
 | Key | Values | Default |

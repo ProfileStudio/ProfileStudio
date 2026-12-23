@@ -57,6 +57,7 @@ gh api graphql -f query='{   # public numbers, all time
 gh api repos/<login>/<login>/readme --jq .content | base64 -d   # current profile README, if any
 gh api repos/<login>/<login>/contents/data/profile.json --jq .content | base64 -d   # made by this generator?
 gh api user/orgs --jq '.[].login'                               # org repos can be featured too
+gh api users/<login>/social_accounts --jq '.[] | [.provider, .url] | @tsv'   # public social links
 ```
 
 Pick 6 to 8 candidate projects (pinned first, then stars, commit count, recent pushes, a real
@@ -144,6 +145,8 @@ message with the preview (step 5):
   never invented (with nothing to go on, describe what they build: "Full-stack developer").
   Project labels, descriptions, stacks and statuses from each README. Pills and toolkit from their
   languages, repository topics and READMEs. Toolkit logos stay on, in the text color (the default).
+- Links (`links`, see "Choosing the links"): the blog and social accounts of their GitHub profile.
+  List them in the summary; with none, add no links.
 - Existing README content worth keeping (widget, game): keep it at the bottom and say so.
 - The "made with" badge stays on (the default). Say so in the summary: "I added a small badge at
   the bottom that links to the generator; tell me if you want it gone" (`"made_with": false`).
@@ -171,6 +174,18 @@ using only numbers you read or that the preview shows:
 The overall level (`"level": true`) is off by default: turn it on only when they ask for it, and
 explain that it comes from public activity and is not a measure of skill.
 
+### Choosing the links
+
+`links` draws a row of buttons under the header (types in `reference/configuration.md`).
+
+- Take only what is public: the `blog` field of their profile (type `website`, or `blog` when it is
+  one; add `https://` when it has no scheme, and say so) and `social_accounts`. Map `provider` to the
+  type of the same name (`twitter` is `x`); any other provider (`generic`, for example) takes the
+  type that its URL shows, else `link` with a short `label`.
+- **Never add an email address they did not confirm**, not even the public one of their profile or
+  one from commits: ask, and say that it will be public in the README.
+- An `http://` address is not accepted: propose the `https://` one and ask them to check that it opens.
+
 ### Custom setup: rounds 2 and 3
 
 Ask these when they chose custom, or switched to it from the quick preview.
@@ -189,7 +204,8 @@ Ask these when they chose custom, or switched to it from the quick preview.
 
 ### Round 3: texts (plain message)
 
-Show, in one message, the drafts for: display name, role line, bio (about 180 characters), header
+Show, in one message, the drafts for: the contact links (what their profile lists, plus any they
+want to add; an email only if they ask for it), display name, role line, bio (about 180 characters), header
 pills (4 to 6), each project's label, description (about 150 characters), stack (4 short items) and
 status line, and the toolkit groups (each tool shows its logo; offer brand colors, `"toolkit_icons":
 "brand"`, or text only, `false`). Ask "anything to change?". Facts you inferred (job, school,

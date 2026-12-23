@@ -1,5 +1,6 @@
 """The cards of a profile, in the order of README.md, and the options that belong to no card."""
 from .cards.header import HEADER_CARD
+from .cards.links import LINKS_CARD
 from .cards.signal import SIGNAL_CARD
 from .cards.projects import PROJECTS_CARD
 from .cards.languages import LANGUAGES_CARD
@@ -11,6 +12,7 @@ from .themes import THEMES
 
 CARDS = (
     HEADER_CARD,
+    LINKS_CARD,
     SIGNAL_CARD,
     PROJECTS_CARD,
     LANGUAGES_CARD,

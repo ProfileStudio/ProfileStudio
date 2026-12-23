@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="99" height="40" viewBox="0 0 99 40" role="img" aria-label="LinkedIn: www.linkedin.com/in/example"><title>LinkedIn: www.linkedin.com/in/example</title><style>
+.f{font-family:Tahoma,"MS Sans Serif","Microsoft Sans Serif","Segoe UI",Geneva,Verdana,sans-serif}
+.m{font-family:"Lucida Console","Courier New",Consolas,monospace}
+.frame{fill:#c0c0c0;stroke:none}
+.tile{fill:#ffffff;stroke:none}.chip{fill:#c0c0c0;stroke:none}.pill{fill:#c0c0c0;stroke:none}
+.track{fill:#ffffff}.trk{stroke:#ffffff}
+.t1{fill:#000000}.t2{fill:#404040}.ac{fill:#000080}
+.c-blue{fill:#000080}.c-cyan{fill:#008080}.c-purple{fill:#800080}.c-green{fill:#008000}
+.sep{stroke:#808080}.d-prod{fill:#008000}.d-proto{fill:#808000}
+.hi{fill:#ffffff}.sh{fill:#808080}.dk{fill:#000000}.tbt{fill:#ffffff}
+.tb1{stop-color:#000080}.tb2{stop-color:#1084d0}
+.h0{fill:#ffffff}.h1{fill:#a6caf0}.h2{fill:#5f9bd6}.h3{fill:#1f5fbf}.h4{fill:#000080}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="87" height="28" rx="0"/></clipPath></defs><metadata>profilestudio:link</metadata><rect x="6" y="6" width="87" height="28" class="frame"/><rect x="6" y="6" width="87" height="1" class="hi"/><rect x="6" y="6" width="1" height="28" class="hi"/><rect x="6" y="33" width="87" height="1" class="dk"/><rect x="92" y="6" width="1" height="28" class="dk"/><rect x="7" y="32" width="85" height="1" class="sh"/><rect x="91" y="7" width="1" height="26" class="sh"/><path transform="translate(17.0 13.0) scale(0.583333)" d="M8 7V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3h-2V4h-4v3zM4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM2 12.5V14h20v-1.5z" class="ac si-briefcase"/><text x="38" y="24.2" font-size="12" class="f t1" >LinkedIn</text></svg>

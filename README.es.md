@@ -47,6 +47,8 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
 
 - **Cabecera**: nombre, rol, bio y etiquetas, y a la derecha un GIF animado, una imagen fija, un
   panel estilo neofetch o nada.
+- **Enlaces de contacto**: una fila de botones bajo la cabecera (sitio web, blog, correo, RSS,
+  LinkedIn, GitHub, Mastodon, YouTube y más), cada uno con su propio enlace.
 - **Señal de perfil**: cuatro estadísticas en vivo a elección (repos, contribuciones, pull
   requests, estrellas, seguidores, proyectos en producción, revisiones, issues, respuestas
   aceptadas en discusiones, porcentaje de pull requests fusionados, repos ajenos en los que has
@@ -169,6 +171,9 @@ El generador avisa cuando un color se lee mal. Todas las claves (en inglés):
   las tarjetas nuevas se ven de inmediato; si alguna no, recarga con Ctrl+F5.
 - **Insignia "hecho con"**: una insignia pequeña abajo a la derecha, con los colores de tu tema,
   enlaza a este generador. Se quita con `"made_with": false` en `profile.json`.
+- **Los enlaces** van en `links` en `profile.json`, solo `https://` o `mailto:`. Un correo escrito
+  ahí queda público. Los logos de marcas vienen de simple-icons; LinkedIn, cuyo logo se retiró de
+  allí, usa un maletín genérico.
 - **Arte de otra persona**: requiere un crédito visible (`credits` en `profile.json`).
 - **Los logos de las herramientas** vienen de [simple-icons](https://github.com/simple-icons/simple-icons)
   (CC0-1.0) y son marcas de sus dueños. Solo se descargan los que usas, una vez, en `data/icons/`.

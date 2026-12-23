@@ -151,7 +151,7 @@ def fetch_icons(slugs, folder):
             found[slug] = icon
             write_icon(folder / f"{slug}.json", {"hex": icon.hex, "d": icon.d})
     except failed as error:
-        print(f"  warning: icons not downloaded ({error}); those pills show text only until a later run.")
+        print(f"  warning: icons not downloaded ({error}); they show without their logo until a later run.")
     return found
 
 

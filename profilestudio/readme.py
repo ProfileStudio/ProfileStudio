@@ -16,7 +16,9 @@ def build_readme(cfg):
         if card.section != section:
             section = card.section
             out += [f"## {ctx.text[section]}", ""]
-        out += [*card.readme(cfg), ""]
+        lines = card.readme(cfg)
+        if lines:  # a card may have nothing to show
+            out += [*lines, ""]
     for extra in cfg["extra_sections"]:  # content kept from the previous README
         out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
     badge = cfg["made_with"]
