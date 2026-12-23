@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="265" viewBox="0 0 420 265" role="img" aria-label="Tide Notes (fixture-small-user/tide-notes): A plain text note keeper with tags and a tiny search box. Runs on your own machine. Stack: Python, Flask, SQLite."><title>Tide Notes (fixture-small-user/tide-notes): A plain text note keeper with tags and a tiny search box. Runs on your own machine. Stack: Python, Flask, SQLite.</title><style>
+.f{font-family:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:"Cascadia Mono",Consolas,ui-monospace,SFMono-Regular,monospace}
+.frame{fill:#f3f3f3;stroke:#d9d9d9}.bar{fill:#f3f3f3}
+.tile{fill:#ffffff;stroke:#e5e5e5}.chip{fill:#ffffff;stroke:#e0e0e0}.pill{fill:#ffffff;stroke:#d0d0d0}
+.track{fill:#d6d6d6}.trk{stroke:#d6d6d6}
+.t1{fill:#1b1b1b}.t2{fill:#5f5f5f}.ac{fill:#005fb8}
+.c-blue{fill:#005fb8}.c-cyan{fill:#0f7b8a}.c-purple{fill:#8a3fd1}.c-green{fill:#0f7b0f}
+.sep{stroke:#e5e5e5}.d-prod{fill:#0f7b0f}.d-proto{fill:#9d5d00}
+.k1,.k2,.k3{fill:#5f5f5f}
+.h0{fill:#e5e5e5}.h1,.h2,.h3,.h4{fill:#005fb8}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#202020;stroke:#3a3a3a}.bar{fill:#202020}
+.tile{fill:#2b2b2b;stroke:#3a3a3a}.chip{fill:#2d2d2d;stroke:#3d3d3d}.pill{fill:#2d2d2d;stroke:#4a4a4a}
+.track{fill:#3d3d3d}.trk{stroke:#3d3d3d}
+.t1{fill:#ffffff}.t2{fill:#a8a8a8}.ac{fill:#4cc2ff}
+.c-blue{fill:#4cc2ff}.c-cyan{fill:#6fd3e0}.c-purple{fill:#c7a1ff}.c-green{fill:#6ccb5f}
+.sep{stroke:#333333}.d-prod{fill:#6ccb5f}.d-proto{fill:#fce100}
+.k1,.k2,.k3{fill:#a8a8a8}
+.h0{fill:#333333}.h1,.h2,.h3,.h4{fill:#4cc2ff}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="408" height="253" rx="8"/></clipPath></defs><rect x="6.5" y="6.5" width="407" height="252" rx="8" class="frame" stroke-width="1"/><rect x="20" y="13" width="14" height="14" rx="3" class="ac"/><text x="44" y="24" font-size="12" class="f t1" >Tide Notes</text><text x="390" y="24" font-size="11" class="f t2" text-anchor="middle" >✕</text><text x="346" y="24" font-size="11" class="f t2" text-anchor="middle" >▢</text><text x="302" y="24" font-size="11" class="f t2" text-anchor="middle" >—</text><text x="28" y="62" font-size="10.5" class="f ac" font-weight="700" letter-spacing="1.2">WEB APP</text><text x="28" y="90" font-size="19" class="f t1" font-weight="700" >Tide Notes</text><text x="28" y="109" font-size="11.5" class="m t2" >fixture-small-user/tide-notes</text><circle cx="370" cy="76" r="20" fill="none" stroke-width="6" class="trk"/><circle cx="370" cy="76" r="20" fill="none" stroke="#3572A5" stroke-width="6" stroke-linecap="round" stroke-dasharray="100.5 125.7" transform="rotate(-90 370 76)"/><text x="370" y="79.8" font-size="10.5" class="f t1" font-weight="700" text-anchor="middle" >80%</text><text x="28" y="138" font-size="13" class="f t1" >A plain text note keeper with tags and a tiny</text><text x="28" y="157" font-size="13" class="f t1" >search box. Runs on your own machine.</text><rect x="28.0" y="173" width="55.6" height="24" rx="4" class="chip" stroke-width="1"/><text x="55.8" y="189.2" font-size="12" class="f t1" text-anchor="middle" >Python</text><rect x="89.6" y="173" width="49.3" height="24" rx="4" class="chip" stroke-width="1"/><text x="114.3" y="189.2" font-size="12" class="f t1" text-anchor="middle" >Flask</text><rect x="145.0" y="173" width="55.6" height="24" rx="4" class="chip" stroke-width="1"/><text x="172.8" y="189.2" font-size="12" class="f t1" text-anchor="middle" >SQLite</text><line x1="28" y1="213" x2="392" y2="213" class="sep" stroke-width="1"/><circle cx="32" cy="233" r="4" class="d-prod"/><text x="44" y="237" font-size="12" class="f t1" >In production · Self-hosted</text><text x="392" y="237" font-size="11.5" class="f t2" text-anchor="end" >87 commits · Mar 9</text><g clip-path="url(#fc)"><rect x="6.00" y="254" width="326.90" height="5" fill="#3572A5"/><rect x="332.40" y="254" width="56.99" height="5" fill="#e34c26"/><rect x="388.89" y="254" width="25.61" height="5" fill="#7b5ea7"/></g></svg>

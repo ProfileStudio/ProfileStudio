@@ -32,4 +32,4 @@ github-readme-stats / github-stats-extended (MIT) offer several layouts. Idea on
 
 ## Planning
 
-Milestone: v2.0 Maturity · Priority: low · Suggested model: haiku · Effort: low
+Milestone: v2.0 Maturity · Priority: low · Suggested model: sonnet · Effort: medium

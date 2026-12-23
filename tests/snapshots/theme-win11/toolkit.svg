@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="210" viewBox="0 0 840 210" role="img" aria-label="Toolkit: Languages: Python, Go, SQL; Tools: Git, Docker, Linux"><title>Toolkit: Languages: Python, Go, SQL; Tools: Git, Docker, Linux</title><style>
+.f{font-family:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:"Cascadia Mono",Consolas,ui-monospace,SFMono-Regular,monospace}
+.frame{fill:#f3f3f3;stroke:#d9d9d9}.bar{fill:#f3f3f3}
+.tile{fill:#ffffff;stroke:#e5e5e5}.chip{fill:#ffffff;stroke:#e0e0e0}.pill{fill:#ffffff;stroke:#d0d0d0}
+.track{fill:#d6d6d6}.trk{stroke:#d6d6d6}
+.t1{fill:#1b1b1b}.t2{fill:#5f5f5f}.ac{fill:#005fb8}
+.c-blue{fill:#005fb8}.c-cyan{fill:#0f7b8a}.c-purple{fill:#8a3fd1}.c-green{fill:#0f7b0f}
+.sep{stroke:#e5e5e5}.d-prod{fill:#0f7b0f}.d-proto{fill:#9d5d00}
+.k1,.k2,.k3{fill:#5f5f5f}
+.h0{fill:#e5e5e5}.h1,.h2,.h3,.h4{fill:#005fb8}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#202020;stroke:#3a3a3a}.bar{fill:#202020}
+.tile{fill:#2b2b2b;stroke:#3a3a3a}.chip{fill:#2d2d2d;stroke:#3d3d3d}.pill{fill:#2d2d2d;stroke:#4a4a4a}
+.track{fill:#3d3d3d}.trk{stroke:#3d3d3d}
+.t1{fill:#ffffff}.t2{fill:#a8a8a8}.ac{fill:#4cc2ff}
+.c-blue{fill:#4cc2ff}.c-cyan{fill:#6fd3e0}.c-purple{fill:#c7a1ff}.c-green{fill:#6ccb5f}
+.sep{stroke:#333333}.d-prod{fill:#6ccb5f}.d-proto{fill:#fce100}
+.k1,.k2,.k3{fill:#a8a8a8}
+.h0{fill:#333333}.h1,.h2,.h3,.h4{fill:#4cc2ff}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="828" height="198" rx="8"/></clipPath></defs><rect x="6.5" y="6.5" width="827" height="197" rx="8" class="frame" stroke-width="1"/><rect x="20" y="13" width="14" height="14" rx="3" class="ac"/><text x="44" y="24" font-size="12" class="f t1" >Toolkit</text><text x="810" y="24" font-size="11" class="f t2" text-anchor="middle" >✕</text><text x="766" y="24" font-size="11" class="f t2" text-anchor="middle" >▢</text><text x="722" y="24" font-size="11" class="f t2" text-anchor="middle" >—</text><text x="46" y="60" font-size="22" class="f t1" font-weight="600" >Toolkit</text><text x="46" y="82" font-size="12.5" class="f t2" font-weight="600" >What I build with</text><text x="46" y="122" font-size="12.5" class="f ac" font-weight="700" >Languages</text><rect x="174.0" y="106" width="55.6" height="24" rx="4" class="chip" stroke-width="1"/><text x="201.8" y="122.2" font-size="12" class="f t1" text-anchor="middle" >Python</text><rect x="235.6" y="106" width="30.5" height="24" rx="4" class="chip" stroke-width="1"/><text x="250.9" y="122.2" font-size="12" class="f t1" text-anchor="middle" >Go</text><rect x="272.2" y="106" width="36.8" height="24" rx="4" class="chip" stroke-width="1"/><text x="290.6" y="122.2" font-size="12" class="f t1" text-anchor="middle" >SQL</text><line x1="46" y1="139" x2="794" y2="139" class="sep" stroke-width="1" stroke-opacity="0.7"/><text x="46" y="164" font-size="12.5" class="f ac" font-weight="700" >Tools</text><rect x="174.0" y="148" width="36.8" height="24" rx="4" class="chip" stroke-width="1"/><text x="192.4" y="164.2" font-size="12" class="f t1" text-anchor="middle" >Git</text><rect x="216.8" y="148" width="55.6" height="24" rx="4" class="chip" stroke-width="1"/><text x="244.6" y="164.2" font-size="12" class="f t1" text-anchor="middle" >Docker</text><rect x="278.4" y="148" width="49.3" height="24" rx="4" class="chip" stroke-width="1"/><text x="303.1" y="164.2" font-size="12" class="f t1" text-anchor="middle" >Linux</text></svg>

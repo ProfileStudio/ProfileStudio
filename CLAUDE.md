@@ -16,6 +16,7 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 | `plugin/skills/github-profile/reference/` | `configuration.md` (every `profile.json` key), `lessons.md`, theme screenshots |
 | `openspec/` | Specs and planned changes (OpenSpec 2.x); one change = one GitHub issue |
 | `tools/openspec_issues.py` | Creates labels, milestones and issues from `openspec/changes/` |
+| `tests/` | `unittest` suite: fake GitHub, fixtures and stored output (`snapshots/`); see `CONTRIBUTING.md` |
 
 ## Hard constraints
 
@@ -33,13 +34,15 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 
 ```bash
 python plugin/skills/github-profile/scripts/generate.py --root <profile-folder>   # needs `gh auth login`
+python -m unittest                           # the test suite: no network, no token
+python -m tests.update_snapshots             # only when the output is meant to change
 claude plugin validate .                     # after touching manifests or SKILL.md
 openspec validate --all                      # after touching openspec/
 python tools/openspec_issues.py              # dry run; --apply --project 1 creates issues
 ```
 
-There is no automated test suite yet (issue #1). Until then, check a change by generating a
-profile for several themes and opening `preview.html` in light and dark.
+Run the test suite before every pull request (CI runs it on Python 3.9 and the latest one). For a
+visual change, also generate a profile for several themes and open `preview.html` in light and dark.
 
 ## Workflow
 

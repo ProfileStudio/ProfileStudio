@@ -1588,6 +1588,11 @@ def build_preview():
 
 # ───────────────────────── main ─────────────────────────
 
+def utc_today():
+    """The date stamped on the profile signal card. The test suite replaces it with a fixed one."""
+    return dt.datetime.now(dt.timezone.utc).date()
+
+
 def main():
     global TOKEN, ROOT, ASSETS, THEME, ACCENT, S, OY, HOST, LOGIN, OVERRIDES, SCHEME
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -1618,7 +1623,7 @@ def main():
     TOKEN = get_token()
     login = LOGIN = cfg["login"]
     ignore = set(cfg.get("languages_ignore", []))
-    today = dt.datetime.now(dt.timezone.utc).date()
+    today = utc_today()
     ASSETS.mkdir(exist_ok=True)
 
     user = graphql(

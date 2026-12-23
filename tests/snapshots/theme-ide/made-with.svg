@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="26" viewBox="0 0 210 26" role="img" aria-label="Made with ProfileStudio"><title>Made with ProfileStudio</title><style>
+.f{font-family:Inter,"Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:"JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+.frame{fill:#ffffff;stroke:#dfe1e5}.bar{fill:#f7f8fa}.strip{fill:#f7f8fa}.icon{fill:none;stroke:#818594}
+.tile{fill:#f7f8fa;stroke:#ebecf0}.chip{fill:#f2f3f5;stroke:#e1e3e8}.pill{fill:none;stroke:#3574f0}
+.track{fill:#ebecf0}.trk{stroke:#ebecf0}
+.t1{fill:#1e1f22}.t2{fill:#6c707e}.ac{fill:#3574f0}.mt{fill:#ffffff}
+.kw{fill:#0033b3}.fn{fill:#00627a}.cm{fill:#8c8c8c;font-style:italic}.str{fill:#067d17}.ty{fill:#871094}.ln{fill:#aeb3c2}
+.c-blue{fill:#0033b3}.c-cyan{fill:#00627a}.c-purple{fill:#871094}.c-green{fill:#067d17}
+.sep{stroke:#ebecf0}.d-prod{fill:#208a3c}.d-proto{fill:#c27d04}
+.k1{fill:#e55765}.k2{fill:#e2a53a}.k3{fill:#5fb865}
+.h0{fill:#ebecf0}.h1,.h2,.h3,.h4{fill:#3574f0}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#1e1f22;stroke:#393b40}.bar{fill:#2b2d30}.strip{fill:#2b2d30}.icon{stroke:#868a91}
+.tile{fill:#2b2d30;stroke:#393b40}.chip{fill:#2b2d30;stroke:#43454a}.pill{stroke:#548af7}
+.track{fill:#393b40}.trk{stroke:#393b40}
+.t1{fill:#bcbec4}.t2{fill:#7a7e85}.ac{fill:#548af7}.mt{fill:#1e1f22}
+.kw{fill:#cf8e6d}.fn{fill:#56a8f5}.cm{fill:#7a7e85}.str{fill:#6aab73}.ty{fill:#c77dbb}.ln{fill:#4b5059}
+.c-blue{fill:#56a8f5}.c-cyan{fill:#2aacb8}.c-purple{fill:#c77dbb}.c-green{fill:#6aab73}
+.sep{stroke:#393b40}.d-prod{fill:#5fb865}.d-proto{fill:#e2a53a}
+.h0{fill:#2b2d30}.h1,.h2,.h3,.h4{fill:#548af7}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="198" height="14" rx="6"/></clipPath></defs><rect x="6.5" y="6.5" width="197" height="13" rx="6" class="frame" stroke-width="1"/><rect x="19" y="10" width="12" height="8" rx="2" class="tile" stroke-width="1"/><rect x="15" y="14" width="12" height="8" rx="2" class="ac"/><text x="36" y="17" font-size="11" class="m t2" >made with</text><text x="103.38" y="17" font-size="11" class="m t1" font-weight="700" >ProfileStudio</text></svg>

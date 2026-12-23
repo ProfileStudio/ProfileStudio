@@ -6,5 +6,5 @@ x-type: tooling
 x-area: core
 x-priority: high
 x-model: sonnet
-x-effort: medium
+x-effort: high
 x-issue: 1

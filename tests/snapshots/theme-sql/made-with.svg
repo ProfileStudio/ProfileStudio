@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="26" viewBox="0 0 210 26" role="img" aria-label="Made with ProfileStudio"><title>Made with ProfileStudio</title><style>
+.f,.m{font-family:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace}
+.frame{fill:#fbfcfd;stroke:#d0d7de}.bar{fill:#eef1f4}
+.tile{fill:#f6f8fa;stroke:#d0d7de}.chip{fill:#f6f8fa;stroke:#d0d7de}.pill{fill:none;stroke:#00758f}
+.track{fill:#e5e8eb}.trk{stroke:#e5e8eb}.db{fill:none;stroke:#00758f}
+.t1{fill:#1f2328}.t2{fill:#656d76}.ac{fill:#00758f}.kw{fill:#0550ae}.cm{fill:#6e7781}
+.c-blue{fill:#0550ae}.c-cyan{fill:#1b7c83}.c-purple{fill:#8250df}.c-green{fill:#9a6700}
+.sep{stroke:#d0d7de}.d-prod{fill:#1a7f37}.d-proto{fill:#9a6700}
+.k1{fill:#cf222e}.k2{fill:#bf8700}.k3{fill:#1a7f37}
+.h0{fill:#e5e8eb}.h1,.h2,.h3,.h4{fill:#00758f}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#0f1419;stroke:#2b3440}.bar{fill:#161d25}
+.tile{fill:#131a21;stroke:#2b3440}.chip{fill:#18202a;stroke:#2b3440}.pill{stroke:#4fb3d9}
+.track{fill:#1f2731}.trk{stroke:#1f2731}.db{stroke:#4fb3d9}
+.t1{fill:#d0d7de}.t2{fill:#8b949e}.ac{fill:#4fb3d9}.kw{fill:#79c0ff}.cm{fill:#6e7681}
+.c-blue{fill:#79c0ff}.c-cyan{fill:#56d4dd}.c-purple{fill:#d2a8ff}.c-green{fill:#e3b341}
+.sep{stroke:#2b3440}.d-prod{fill:#56d364}.d-proto{fill:#e3b341}
+.h0{fill:#1f2731}.h1,.h2,.h3,.h4{fill:#4fb3d9}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="198" height="14" rx="6"/></clipPath></defs><rect x="6.5" y="6.5" width="197" height="13" rx="6" class="frame" stroke-width="1"/><rect x="19" y="10" width="12" height="8" rx="2" class="tile" stroke-width="1"/><rect x="15" y="14" width="12" height="8" rx="2" class="ac"/><text x="36" y="17" font-size="11" class="m t2" >made with</text><text x="103.38" y="17" font-size="11" class="m t1" font-weight="700" >ProfileStudio</text></svg>

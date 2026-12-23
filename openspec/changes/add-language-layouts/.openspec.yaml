@@ -4,6 +4,6 @@ x-milestone: v2.0 Maturity
 x-type: feature
 x-area: cards
 x-priority: low
-x-model: haiku
-x-effort: low
+x-model: sonnet
+x-effort: medium
 x-issue: 15
