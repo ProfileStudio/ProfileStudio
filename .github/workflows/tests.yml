@@ -9,11 +9,15 @@ permissions:
 jobs:
   unittest:
     name: Python ${{ matrix.python }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.x"]  # the oldest version the generator supports, and the latest stable one
+        include:
+          - python: "3.9"  # the oldest version the generator supports; newer Ubuntu images do not offer it
+            os: ubuntu-24.04
+          - python: "3.x"  # the latest stable one
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
