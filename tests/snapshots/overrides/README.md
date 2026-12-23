@@ -11,7 +11,7 @@
 
 <img src="assets/languages.svg?v=275a5bf9" width="100%" alt="Language stack">
 
-<img src="assets/toolkit.svg?v=2154a2bb" width="100%" alt="Languages: Python, Go, SQL; Tools: Git, Docker, Linux">
+<img src="assets/toolkit.svg?v=1e8a17ca" width="100%" alt="Languages: Python, Go, SQL; Tools: Git, Docker, Linux">
 
 ## Consistency
 

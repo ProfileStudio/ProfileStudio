@@ -53,8 +53,11 @@ removed by their brands (VS Code, C#, AWS, Azure, Playwright...) are simply not 
 
 ## Drawing and color
 
-- 12 px logo, 5 px gap, label after it (left aligned, so estimate errors stay on the right side of
-  the pill). A pill without a logo is drawn as before.
+- 12 px logo, 5 px gap, label after it (left aligned). A pill without a logo is drawn as before.
+- Since an error of the estimate is not split between both sides, these pills have their own: a small
+  table of character widths (the wider of Segoe UI and Arial), and one advance per kind of monospace
+  font. Measured in Chromium on Windows, 9 px on the left leave about 5 to 13 px on the right. The
+  other cards keep `text_width`.
 - `true`: the class of the label, so the logo always has the label's color.
 - `"brand"`: a CSS rule per logo and per light or dark palette, only where the brand color reaches
   3:1 against the pill background (WCAG contrast for graphics). Otherwise the logo keeps the label

@@ -2,8 +2,11 @@
 
 Fonts differ between systems, so widths are estimates: the same factors the generator uses to lay
 the cards out, kept here as a second copy so that loosening them there cannot hide an overflow.
+A text after a logo is measured with the real widths of its font (font_widths.py).
 """
 import xml.etree.ElementTree as ET
+
+from tests import font_widths
 
 SVG = "{http://www.w3.org/2000/svg}"
 MARGIN = 6  # transparent margin around each card
@@ -39,6 +42,13 @@ class Card:
         root = ET.fromstring(svg)
         self.width, self.height = float(root.get("width")), float(root.get("height"))
         self.texts = [Text(e, theme) for e in root.iter(SVG + "text")]
+        elements = list(root.iter())
+        after_logo = {after for before, after in zip(elements, elements[1:])
+                      if before.tag == SVG + "path" and " si-" in before.get("class", "")}
+        for element, text in zip(root.iter(SVG + "text"), self.texts):
+            if element in after_logo:
+                text.width = font_widths.width(text.text, font_widths.PILL_FONTS[theme][0], text.size)
+                text.right = text.left + text.width
         self.boxes = [
             tuple(float(r.get(k)) for k in ("x", "y", "width", "height"))
             for r in root.iter(SVG + "rect")

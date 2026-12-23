@@ -2,6 +2,7 @@
 import datetime as dt
 import html
 import math
+import unicodedata
 
 from .icons import ICON_GAP, ICON_SIZE, icon_mark
 from .state import ctx
@@ -25,6 +26,36 @@ def text_width(s, size, bold=False, mono=False):
     """Estimated width in px. Conservative: fonts differ between systems."""
     mono = mono or ctx.theme in ("vim", "handheld", "crt", "sql")  # their body font is monospace too
     return len(s) * size * (0.62 if mono else 0.6 if bold else 0.55)
+
+
+# Pills with a logo start their text at a fixed point, so an error of the estimate is not split between
+# both sides as in centered pills. These widths, in thousandths of the size, are the wider of Segoe UI
+# and Arial for each character, rounded to a few groups ("+" raised for Tahoma).
+ICON_CHIP_GROUPS = {
+    240: "'ijl|",
+    280: ' !,.:;I[]',
+    330: '()`frt{}',
+    390: '"*-/\\',
+    500: 'Jcksvxyz',
+    560: '$0123456789?L_aehnu',
+    600: '#FTZbdgopq',
+    670: '<=>ABEKPSVXY^~',
+    720: '+CDHNRUw',
+    780: '&GOQ',
+    850: 'm',
+    920: '%MW',
+    1000: '@',
+}
+ICON_CHIP_WIDTHS = {c: width for width, chars in ICON_CHIP_GROUPS.items() for c in chars}
+
+
+def icon_chip_text_width(s, size, mono=False):
+    """Width of the text after a logo. mono: the chip is drawn in a monospace font."""
+    if ctx.theme in ("handheld", "crt"):  # Lucida Console and Courier are the widest monospace fonts
+        return len(s) * size * 0.605
+    if mono or ctx.theme in ("vim", "sql"):  # Consolas 0.55, Cascadia 0.59, Menlo and Liberation 0.6
+        return len(s) * size * 0.58
+    return sum(ICON_CHIP_WIDTHS.get(c, 1000 if unicodedata.east_asian_width(c) in "WF" else 600) for c in s) * size / 1000
 
 
 def wrap(s, size, width, bold=False):
@@ -119,7 +150,8 @@ def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False, icons=N
         icon = (icons or {}).get(label)
         if icon:  # the quoted text is monospace
             text = f'"{label}"' if quoted else label
-            w = text_width(text, size, mono=quoted) * 0.95 + 2 * pad + ICON_SIZE + ICON_GAP
+            right_pad = pad - (2 if quoted or ctx.theme in ("vim", "sql", "handheld", "crt") else 3.5)
+            w = pad + ICON_SIZE + ICON_GAP + icon_chip_text_width(text, size, mono=quoted) + right_pad
         else:
             w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
         if x + w > max_x and x > x0:

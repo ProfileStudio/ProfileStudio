@@ -1,4 +1,5 @@
 """Toolkit logos: names, cache, untrusted content, the token, colors and pill widths. No network."""
+import html
 import io
 import json
 import re
@@ -7,7 +8,7 @@ import urllib.error
 from unittest import mock
 
 from profilestudio.icons import ICON_VERSION, icon_slug
-from tests import measure, snapshots, support
+from tests import font_widths, measure, snapshots, support
 
 TOOLKIT = [{"label": "Tools", "items": ["Python", "MyInternalTool", "Django", "Next.js"]}]
 KNOWN = ("python", "django", "nextdotjs")
@@ -234,12 +235,34 @@ class WidthTest(unittest.TestCase):
                 for x, y, w, h in chips:
                     self.assertLessEqual(x + w, card.width - 6)
 
+    COMMON = ["MongoDB", "MQTT", "MySQL", "C++", "PostgreSQL", "JavaScript", "TypeScript", "GitHub Actions",
+              "Tailwind CSS", "Next.js", "NumPy", "Kubernetes", "WordPress", ".NET", "Illustrator"]
+
+    def test_the_text_after_a_logo_ends_near_the_right_edge(self):
+        """Measured with real font widths: 9 px on the left, about as much on the right."""
+        icons = support.FakeIcons({icon_slug(name): "123456" for name in self.COMMON})
+        for theme in snapshots.THEMES:
+            svg = run(theme=theme, items=self.COMMON, icons=icons).svg("toolkit.svg")
+            pills = re.findall(r'<rect x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="24"[^>]*class="chip"'
+                               r'.*?<path transform="translate\(([\d.]+) [^>]*/><text x="([\d.]+)"[^>]*>([^<]*)<', svg)
+            starts = [float(x) for x in re.findall(r'<rect x="([\d.]+)" y="[\d.]+" width="[\d.]+" height="24"'
+                                                   r'[^>]*class="chip"', svg)]
+            self.assertEqual((len(pills), len(starts)), (len(self.COMMON), len(self.COMMON)), theme)
+            windows, elsewhere = font_widths.PILL_FONTS[theme]
+            for left, (width, _, text_x, text) in zip(starts, pills):
+                text = html.unescape(text)
+                with self.subTest(theme=theme, text=text):
+                    end = lambda font: left + float(width) - float(text_x) - font_widths.width(text, font)
+                    self.assertGreaterEqual(end(windows), 5)
+                    self.assertLessEqual(end(windows), 13.5)
+                    self.assertGreaterEqual(end(elsewhere), 2)
+
     def test_pills_with_a_logo_are_wider(self):
         def widths(mode):
             svg = run(mode, items=["Python"]).svg("toolkit.svg")
             return float(re.search(r'width="([\d.]+)" height="24" rx="4" class="chip"', svg).group(1))
 
-        self.assertAlmostEqual(widths(True) - widths(False), 17, delta=0.2)
+        self.assertGreater(widths(True) - widths(False), 10)
 
 
 if __name__ == "__main__":
