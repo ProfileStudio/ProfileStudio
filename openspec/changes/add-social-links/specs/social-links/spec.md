@@ -19,3 +19,17 @@ Only `https:` and `mailto:` URLs MUST be accepted.
 #### Scenario: Unsafe URL
 - **WHEN** a link uses `javascript:`
 - **THEN** the run stops with an error naming the entry
+
+### Requirement: Unchanged without links
+Without `links` the generator SHALL write the same files as before this capability existed.
+
+#### Scenario: No links
+- **WHEN** `profile.json` has no `links`
+- **THEN** the README and the cards are unchanged
+
+### Requirement: No left-over images
+A run SHALL delete the link images it generated earlier for links that are gone, and no other file.
+
+#### Scenario: Removed link
+- **WHEN** a link is removed from `links`
+- **THEN** its `assets/social-*.svg` is deleted and files the generator did not make stay
