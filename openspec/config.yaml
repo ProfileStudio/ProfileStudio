@@ -30,4 +30,4 @@ rules:
 
 # Tool-specific metadata lives in each change's .openspec.yaml under x- keys:
 #   x-milestone, x-type, x-area, x-priority, x-model (haiku|sonnet|opus), x-effort (low|medium|high)
-# scripts/openspec_issues.py turns each change into a GitHub issue with those labels.
+# tools/openspec_issues.py turns each change into a GitHub issue with those labels.
