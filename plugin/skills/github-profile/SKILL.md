@@ -46,7 +46,13 @@ gh api user --jq '{login,name,bio,company,location,blog,public_repos,followers,c
 gh api "users/<login>/repos?per_page=100&type=owner" --paginate \
   --jq '.[] | select(.fork|not) | [.stargazers_count, .language, .pushed_at[0:10], .name, (.description // "")] | @tsv'
 gh api graphql -f query='{user(login:"<login>"){pinnedItems(first:6){nodes{... on Repository{nameWithOwner}}}
-  contributionsCollection{contributionCalendar{totalContributions} totalPullRequestContributions}}}'
+  contributionsCollection{contributionCalendar{totalContributions} totalPullRequestContributions
+    totalPullRequestReviewContributions totalIssueContributions contributionYears
+    commitContributionsByRepository(maxRepositories:100){repository{nameWithOwner isPrivate}}}}}'
+gh api graphql -f query='{   # public numbers, all time
+  merged:search(query:"author:<login> is:pr is:public is:merged",type:ISSUE){issueCount}
+  unmerged:search(query:"author:<login> is:pr is:public is:unmerged is:closed",type:ISSUE){issueCount}
+  answers:search(query:"answered-by:<login> is:public",type:DISCUSSION){discussionCount}}'
 gh api repos/<login>/<login>/readme --jq .content | base64 -d   # current profile README, if any
 gh api repos/<login>/<login>/contents/data/profile.json --jq .content | base64 -d   # made by this generator?
 gh api user/orgs --jq '.[].login'                               # org repos can be featured too
@@ -132,7 +138,7 @@ Skip rounds 2 and 3. Decide with the same rules they use, and list every choice 
 message with the preview (step 5):
 
 - Language: the one the user writes in (`en` or `es`; English for any other).
-- Featured work: the top 4 candidates from step 2. Signal tiles: the four strongest in their data.
+- Featured work: the top 4 candidates from step 2. Signal tiles: the four strongest in their data (see "Choosing the tiles").
 - Texts: name and bio from their GitHub profile; role from their bio, company or pinned READMEs,
   never invented (with nothing to go on, describe what they build: "Full-stack developer").
   Project labels, descriptions, stacks and statuses from each README. Pills and toolkit from their
@@ -145,6 +151,25 @@ Then ask in one AskUserQuestion call: **Publish this (Recommended)** / **Change 
 say what; apply it and preview again) / **Switch to custom** (ask the language, then continue with
 round 2, keeping the theme and header). Publishing still goes through step 6.
 
+### Choosing the tiles
+
+Four of `repos`, `contributions`, `prs`, `stars`, `followers`, `production`, `reviews`, `issues`,
+`discussions_answered`, `merged_pr_ratio`, `contributed_to`, `contributions_all_time`
+(definitions in `reference/configuration.md`). Recommend the four that say the most about them,
+using only numbers you read or that the preview shows:
+
+- Skip what is zero or small (few stars or followers, no accepted answers).
+- Match what they do: `reviews` and `contributed_to` for team and open source work,
+  `discussions_answered` for people who help others, `repos` and `production` for builders.
+- `merged_pr_ratio` needs a sample: skip it with fewer than about 20 merged or closed pull requests,
+  and never present it as a measure of quality.
+- `contributions_all_time` only adds something when `contributionYears` shows several years; do not
+  show it next to `contributions` if both are almost the same number.
+- Never pick a set to make weak numbers look bigger, and say each tile's period when you list them.
+
+The overall level (`"level": true`) is off by default: turn it on only when they ask for it, and
+explain that it comes from public activity and is not a measure of skill.
+
 ### Custom setup: rounds 2 and 3
 
 Ask these when they chose custom, or switched to it from the quick preview.
@@ -153,9 +178,8 @@ Ask these when they chose custom, or switched to it from the quick preview.
 
 1. **Featured work**: "Keep these 4: A, B, C, D (Recommended)" / "Let me swap some". On a swap,
    list up to 4 alternatives with one-line reasons.
-2. **Signal tiles**: four of `repos`, `contributions`, `prs`, `stars`, `followers`, `production`.
-   Recommend the four that look strongest in their data (low stars or followers look weak; skip
-   them). Offer one alternative set.
+2. **Signal tiles**: the four strongest in their data (see "Choosing the tiles"), with their
+   numbers. Offer one alternative set.
 3. **Existing README content** (only if step 2 found something worth keeping, such as a widget or a
    game): keep it at the bottom (`extra_sections`) / drop it.
 4. **"Made with" badge**: a small badge at the bottom right, drawn in the profile's own theme,

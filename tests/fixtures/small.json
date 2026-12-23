@@ -38,6 +38,13 @@
       "followers": {"totalCount": 3},
       "contributionsCollection": {
         "totalPullRequestContributions": 12,
+        "totalPullRequestReviewContributions": 23,
+        "totalIssueContributions": 9,
+        "contributionYears": [2026, 2025],
+        "commitContributionsByRepository": [{"repository": {"nameWithOwner": "fixture-small-user/tide-notes", "isPrivate": false, "owner": {"login": "fixture-small-user"}}}, {"repository": {"nameWithOwner": "sample-labs/kettle", "isPrivate": false, "owner": {"login": "sample-labs"}}}, {"repository": {"nameWithOwner": "sample-labs/vault", "isPrivate": true, "owner": {"login": "sample-labs"}}}],
+        "issueContributionsByRepository": [{"repository": {"nameWithOwner": "sample-labs/kettle", "isPrivate": false, "owner": {"login": "sample-labs"}}}, {"repository": {"nameWithOwner": "another-maker/lantern", "isPrivate": false, "owner": {"login": "another-maker"}}}],
+        "pullRequestContributionsByRepository": [{"repository": {"nameWithOwner": "sample-labs/kettle", "isPrivate": false, "owner": {"login": "sample-labs"}}}, {"repository": {"nameWithOwner": "Fixture-Small-User/pebble-cli", "isPrivate": false, "owner": {"login": "Fixture-Small-User"}}}],
+        "pullRequestReviewContributionsByRepository": [{"repository": {"nameWithOwner": "third-party/compass", "isPrivate": false, "owner": {"login": "third-party"}}}],
         "contributionCalendar": {
           "totalContributions": 536,
           "weeks": [
@@ -61,6 +68,10 @@
         }
       }
     }
+  },
+  "graphql_ops": {
+    "PublicActivity": {"merged": {"issueCount": 7}, "unmerged": {"issueCount": 1}, "reviews": {"issueCount": 40}, "issues": {"issueCount": 15}, "answers": {"discussionCount": 2}},
+    "YearCalendars": {"user": {"y2025": {"contributionCalendar": {"totalContributions": 412, "weeks": []}}, "y2026": {"contributionCalendar": {"totalContributions": 291, "weeks": []}}}}
   },
   "rest": {
     "/users/fixture-small-user/repos?type=owner&per_page=100&page=1": [
