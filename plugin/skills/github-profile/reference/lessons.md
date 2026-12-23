@@ -107,3 +107,6 @@ Collected while building the first profile with this generator. Each one cost a 
 - **Forks of the generator lose updates.** A user's agent added its own accents by editing
   `generate.py`; from then on no fix or feature reached that profile. Colors belong in
   `profile.json` (`accent` as a color, `theme_overrides`), never in the script.
+- **`generate.py` is a generated file.** It is one file so that it can be copied to a profile and run
+  with Python alone, but its source is the `profilestudio/` package of the ProfileStudio repository, with
+  one module per card. A fix or a new card goes there (see `CONTRIBUTING.md`), not in the copy.

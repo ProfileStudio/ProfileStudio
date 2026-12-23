@@ -11,6 +11,8 @@ context: |
     GitHub REST and GraphQL APIs through the user's `gh` login and writes static SVG cards,
     `README.md` and `preview.html` into the user's profile repository. It is copied into that
     repository, so it must run with Python 3.9+ alone (no pip installs at run time).
+    It is generated: its source is the `profilestudio/` package (one module per card in `cards/`,
+    texts in `strings.py`), bundled by `tools/build_generator.py`.
   - `backup.py` keeps `backup/*` branches; `cutout.py` is an optional tool (Pillow).
   - 13 themes, light and dark through `prefers-color-scheme` inside each SVG, custom colors in
     `profile.json` (`accent`, `theme_overrides`). Nothing is hosted: no server, no database.

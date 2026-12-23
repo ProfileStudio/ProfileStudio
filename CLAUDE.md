@@ -10,7 +10,9 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 | `.claude-plugin/marketplace.json` | Marketplace `profilestudio` |
 | `plugin/.claude-plugin/plugin.json` | Plugin `profilestudio`; **its `version` is the release version** |
 | `plugin/skills/github-profile/SKILL.md` | The agent flow: questions, preview, publish, backups |
-| `plugin/skills/github-profile/scripts/generate.py` | The generator: `data/profile.json` → `assets/*.svg`, `README.md`, `preview.html` |
+| `profilestudio/` | Source of the generator: `data/profile.json` → `assets/*.svg`, `README.md`, `preview.html`. One module per card in `cards/`, listed in `registry.py` |
+| `tools/build_generator.py` | Bundles `profilestudio/` into `generate.py` |
+| `plugin/skills/github-profile/scripts/generate.py` | The bundle that users run. **Generated: never edit it**; edit `profilestudio/` and rebuild |
 | `plugin/skills/github-profile/scripts/backup.py` | `backup/*` branches: create, list, restore |
 | `plugin/skills/github-profile/scripts/cutout.py` | Optional background removal (Pillow) |
 | `plugin/skills/github-profile/reference/` | `configuration.md` (every `profile.json` key), `lessons.md`, theme screenshots |
@@ -21,8 +23,8 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 ## Hard constraints
 
 - `generate.py` is copied into each user's profile repository and run there and by a weekly
-  workflow: it must run with **Python 3.9+ and the standard library only**. Optional tools may
-  have dependencies.
+  workflow: it must stay a single file that runs with **Python 3.9+ and the standard library only**.
+  Optional tools may have dependencies.
 - Everything is static: no server, no database, no hosted API.
 - GitHub shows README images as `<img>`: no scripts, no external fonts, no links inside an SVG.
   Light and dark come from `@media (prefers-color-scheme:dark)` inside each SVG.
@@ -33,6 +35,7 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 ## Commands
 
 ```bash
+python tools/build_generator.py              # after touching profilestudio/; --check only compares
 python plugin/skills/github-profile/scripts/generate.py --root <profile-folder>   # needs `gh auth login`
 python -m unittest                           # the test suite: no network, no token
 python -m tests.update_snapshots             # only when the output is meant to change
@@ -61,6 +64,7 @@ New planned work: `/openspec-propose <idea>`, add `x-milestone`, `x-type`, `x-ar
 
 - Repository artifacts (code, specs, issues, README.md) in English; README.es.md in Spanish
   without voseo.
-- Card texts live in the `STRINGS` table of `generate.py` (en, es); more languages are a later
+- Card texts live in `profilestudio/strings.py` (en, es); more languages are a later
   milestone (#19).
+- Values of the current run are read as `ctx.theme`, `ctx.text`... from `profilestudio/state.py`; no `global`.
 - Commits: short imperative subject; end with the `Co-Authored-By` line of the agent that helped.

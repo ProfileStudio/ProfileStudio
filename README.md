@@ -175,11 +175,14 @@ Known pitfalls and how they were solved:
 plugin/.claude-plugin/plugin.json        plugin manifest
 plugin/skills/github-profile/
 ├── SKILL.md                             the agent's workflow and configuration questions
-├── scripts/generate.py                  generator (standard library only)
+├── scripts/generate.py                  generator (standard library only), built from profilestudio/
 ├── scripts/frames.py                    GIF → animated sprite sheet (Pillow)
 ├── scripts/cutout.py                    removes a dark background (Pillow + numpy)
 ├── templates/                           profile.example.json, workflow, .gitignore
 └── reference/                           configuration, lessons, style screenshots
+profilestudio/                           source of the generator, one module per card
+tools/build_generator.py                 bundles profilestudio/ into generate.py
+tests/                                   test suite; see CONTRIBUTING.md
 ```
 
 ## License

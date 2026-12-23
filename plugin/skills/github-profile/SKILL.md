@@ -18,7 +18,7 @@ an earlier version of their profile, go to step 8.
 
 | Path | Purpose |
 |---|---|
-| `scripts/generate.py` | Generator (Python 3.9+, standard library only). Writes `assets/*.svg`, `README.md`, `preview.html`. |
+| `scripts/generate.py` | Generator (Python 3.9+, standard library only). Writes `assets/*.svg`, `README.md`, `preview.html`. A generated file: copy it as it is, never edit it. |
 | `scripts/frames.py` | Animated GIF to transparent sprite sheet, for an animated header (Pillow). |
 | `scripts/cutout.py` | Removes a solid dark background from a still illustration (Pillow + numpy). |
 | `scripts/backup.py` | Backs up the profile repository to `backup/<date>` branches, lists and restores them (git only). |

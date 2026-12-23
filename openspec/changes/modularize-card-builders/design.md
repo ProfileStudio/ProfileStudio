@@ -55,6 +55,7 @@ Today `main()` rebinds module globals (`THEME`, `ACCENT`, `S`, `TOKEN`...) and e
 |---|---|
 | `THEME`, `ACCENT`, `OVERRIDES`, `SCHEME`, `HOST` | `ctx.theme`, `ctx.accent`, `ctx.overrides`, `ctx.scheme`, `ctx.host` |
 | `S` | `ctx.text` |
+| `today`, a variable of `main()` | `ctx.today` |
 | `LOGIN`, `TOKEN` | `ctx.login`, `ctx.token` |
 | `ROOT`, `ASSETS` | `ctx.root`, `ctx.assets` |
 | `LANG_RANK` | `ctx.lang_rank` |
@@ -73,7 +74,7 @@ Each card module ends with a `Card`, a named tuple:
 | `readme(cfg)` | The card's lines in README.md |
 | `section` | Key in `STRINGS` of the heading it goes under; consecutive cards share it |
 | `data` | What it needs from GitHub: keys of `DATA` in `github.py`, which says the API and the access each one takes |
-| `options` | Its `profile.json` keys, each one a JSON Schema fragment (`type`, `default`, `description`) |
+| `options` | Its `profile.json` keys, each one a JSON Schema fragment (`type`, `default`, `description`...). Without `default`, the key is required |
 
 Two fields do work at run time, so they cannot drift from the code: `build` receives only the data listed in `data`, and the values of `default` are what a missing key takes (`main` merges them under the user's file), so builders do not repeat them. Options that belong to no card (`login`, `theme`, `credits`...) are described the same way in `registry.py`. `from profilestudio.registry import CARDS, GENERAL_OPTIONS` is all that `add-profile-schema` needs; importing it has no side effects.
 
@@ -95,7 +96,7 @@ The badge is not a card: it has no place in the order (it closes the README, aft
 
 - **Order**: it starts at `main.py` and follows the relative imports, in the order they are written; each module goes after the ones it needs. Import cycles are an error, and so is a module nobody imports (a card missing from the registry).
 - **Imports**: relative imports are dropped, because all names end up in one file. They must have the form `from .module import name`: no `as`, no `*`, no modules as objects. Standard library imports are gathered at the top without repetitions; any other import is an error. Imports go before the rest of the module.
-- **Names**: a name may be defined at the top level of only one module; two definitions, or one that hides an imported module, are an error that names both files. Names are never rewritten. That is why each card is `HEADER_CARD`, `SIGNAL_CARD`... and not `CARD`.
+- **Names**: a name may be defined at the top level of only one module; two definitions, or one that hides an imported module, are an error that names both files, and so is one that hides a Python builtin. Names are never rewritten. That is why each card is `HEADER_CARD`, `SIGNAL_CARD`... and not `CARD`.
 - **Undefined names**: a module that uses a name it neither defines nor imports would work in the bundle and fail in the package, so it is an error too.
 - **`global`** is an error: shared values go in `ctx`.
 - **Header**: a comment that says the file is generated, where the source is and how to rebuild it. The docstring of `main.py` becomes the docstring of the file. Each module is preceded by its path, and its docstring becomes a comment.
@@ -105,6 +106,7 @@ Alternative: a zipapp, rejected because users and agents read and diff the file.
 
 ## Risks / Trade-offs
 
+- Fetching and drawing are now separate steps, which shows in two cases, both with an invalid `profile.json`. A project without `desc` or `stack` ends in the same error, but after all the requests instead of midway. With two mistakes at once, the one reported first may be the other one.
 - Bundling bugs: the test suite runs the bundle, never the package, so what is tested is what users get. CI rebuilds and compares.
 - Contributors editing the bundle by hand: header comment, a CI check and a test.
 - The bundle is committed, so changes show twice in a diff. `.gitattributes` marks it as generated and GitHub collapses it.
