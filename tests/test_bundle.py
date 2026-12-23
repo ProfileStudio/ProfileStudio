@@ -111,6 +111,7 @@ class RejectedSourceTest(TemporaryFolderTest):
             "main.py:1: the bundle is one file": dict(main="from . import a\n", a="x = 1\n"),
             "main.py:2: imports go at the top": dict(main="def f():\n    from .a import x\n    return x\n", a="x = 1\n"),
             "main.py:1: use a relative import": dict(main="from package.a import x\n", a="x = 1\n"),
+            "a.py:1: invalid syntax: <<<<<<< HEAD": dict(main="from .a import x\n", a="<<<<<<< HEAD\nx = 1\n"),
             "main.py:1: write one statement per line": dict(main="import json; x = 1\n"),
         }
         if hasattr(sys, "stdlib_module_names"):  # Python 3.10

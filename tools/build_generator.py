@@ -41,7 +41,10 @@ class Module:
         self.package, self.path = package, path
         self.name = path.relative_to(package).as_posix()
         source = path.read_text(encoding="utf-8")  # CRLF becomes LF here
-        statements = ast.parse(source, self.name).body
+        try:
+            statements = ast.parse(source, self.name).body
+        except SyntaxError as error:  # an unresolved merge conflict, for example
+            raise BuildError(f"{self.name}:{error.lineno}: {error.msg}: {(error.text or '').strip()}") from None
         self.doc, self.doc_source, end = "", "", 0
         if statements and isinstance(statements[0], ast.Expr) and isinstance(statements[0].value, ast.Constant):
             first = statements.pop(0)

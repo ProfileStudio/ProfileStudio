@@ -46,7 +46,8 @@ Run it after every change in `profilestudio/` and commit both. If two branches c
 3. Import it in `registry.py` and add it to `CARDS`, in its place in the README.
 4. Only if it needs data that no card uses yet: fetch it in `fetch_data()` and describe it in `DATA`.
 5. Run `python tools/build_generator.py`, add a scenario to `tests/snapshots.py`, document the options in
-   `reference/configuration.md`, and [update the snapshots](#updating-snapshots).
+   `reference/configuration.md`, and [update the snapshots](#updating-snapshots). A card that every profile gets also
+   goes in the list of files of `tests/test_snapshots.py`.
 
 ### Rules of the bundle
 
