@@ -34,10 +34,10 @@ repositories only as a total: `contributions` and `contributions_all_time` then 
 
 | Tile | Counts | Period | Visibility |
 |---|---|---|---|
-| `repos` | own repositories that are not forks, plus the featured ones | now | token |
+| `repos` | own repositories that are not forks, plus the featured ones | now | public, plus featured |
 | `contributions` | contributions | last 12 months | token |
 | `prs` | pull requests opened | last 12 months | token |
-| `stars` | stars of own repositories | now | token |
+| `stars` | stars of own repositories | now | public |
 | `followers` | followers | now | public |
 | `production` | featured projects whose `kind` is `prod` | now | from `profile.json` |
 | `reviews` | pull request reviews | last 12 months | token |
