@@ -16,9 +16,9 @@ dependencias.
 
 ## Ejemplo en vivo
 
-<a href="https://github.com/WaltherMoraRivera"><img src="https://raw.githubusercontent.com/WaltherMoraRivera/WaltherMoraRivera/main/assets/header.svg" width="100%" alt="Cabecera de github.com/WaltherMoraRivera: tema git, retrato pixel art animado"></a>
+<a href="https://github.com/wmrDev"><img src="https://raw.githubusercontent.com/wmrDev/wmrDev/main/assets/header.svg" width="100%" alt="Cabecera de github.com/wmrDev: tema git, retrato pixel art animado"></a>
 
-[github.com/WaltherMoraRivera](https://github.com/WaltherMoraRivera): tema git, en español, retrato pixel art animado.
+[github.com/wmrDev](https://github.com/wmrDev): tema git, en español, retrato pixel art animado.
 
 ## 13 temas, inspirados en las herramientas que usas a diario
 

@@ -15,9 +15,9 @@ approve. No Claude? The generator is a single Python script with no dependencies
 
 ## Live example
 
-<a href="https://github.com/WaltherMoraRivera"><img src="https://raw.githubusercontent.com/WaltherMoraRivera/WaltherMoraRivera/main/assets/header.svg" width="100%" alt="Header of github.com/WaltherMoraRivera: git theme, animated pixel-art portrait"></a>
+<a href="https://github.com/wmrDev"><img src="https://raw.githubusercontent.com/wmrDev/wmrDev/main/assets/header.svg" width="100%" alt="Header of github.com/wmrDev: git theme, animated pixel-art portrait"></a>
 
-[github.com/WaltherMoraRivera](https://github.com/WaltherMoraRivera): git theme, Spanish, animated pixel-art portrait.
+[github.com/wmrDev](https://github.com/wmrDev): git theme, Spanish, animated pixel-art portrait.
 
 ## 13 themes, inspired by the tools you use every day
 
