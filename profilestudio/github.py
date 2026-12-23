@@ -7,6 +7,7 @@ import sys
 import urllib.error
 import urllib.request
 
+from .level import level_of
 from .state import ctx
 
 
@@ -62,12 +63,82 @@ def commit_count(repo):
     return int(m.group(1)) if m else len(body)
 
 
-# What fetch_data() returns, for the `data` of each card. Every run asks for all of it.
+# ── data that only some profiles use: asked only when a tile or the level needs it ──
+def profile_query(wanted):
+    """The query of the profile. Some tiles add fields to it, at no extra request."""
+    fields = ""
+    if "reviews" in wanted:
+        fields += " totalPullRequestReviewContributions"
+    if "issues" in wanted:
+        fields += " totalIssueContributions"
+    if "contributed_to" in wanted:
+        for kind in REPOSITORY_KINDS:
+            fields += f" {kind}(maxRepositories:100){{repository{{nameWithOwner isPrivate owner{{login}}}}}}"
+    if "contributions_all_time" in wanted:
+        fields += " contributionYears"
+    return f"""query($login:String!){{user(login:$login){{followers{{totalCount}}
+            contributionsCollection{{totalPullRequestContributions{fields}
+              contributionCalendar{{totalContributions weeks{{contributionDays{{date contributionCount}}}}}}}}}}}}"""
+
+
+REPOSITORY_KINDS = ("commitContributionsByRepository", "issueContributionsByRepository",
+                    "pullRequestContributionsByRepository", "pullRequestReviewContributionsByRepository")
+
+
+def other_repositories(contrib, login):
+    """Public repositories of other owners that the user contributed to in the last year."""
+    return len({c["repository"]["nameWithOwner"] for kind in REPOSITORY_KINDS for c in contrib[kind]
+                if not c["repository"]["isPrivate"] and c["repository"]["owner"]["login"].lower() != login.lower()})
+
+
+# name: (search type, qualifiers after the login). All of them are limited to public items.
+PUBLIC_SEARCHES = {
+    "merged": ("ISSUE", "author:{} is:pr is:public is:merged"),
+    "unmerged": ("ISSUE", "author:{} is:pr is:public is:unmerged is:closed"),
+    "reviews": ("ISSUE", "reviewed-by:{0} -author:{0} is:pr is:public"),
+    "issues": ("ISSUE", "author:{} is:issue is:public"),
+    "answers": ("DISCUSSION", "answered-by:{} is:public"),
+}
+
+
+def public_counts(login, names):
+    """How many public items each search finds, all of them in one query."""
+    names = [n for n in PUBLIC_SEARCHES if n in names]
+    params = ",".join(f"${n}:String!" for n in names)
+    fields = " ".join(f'{n}:search(query:${n},type:{PUBLIC_SEARCHES[n][0]}){{'
+                      f'{"discussionCount" if PUBLIC_SEARCHES[n][0] == "DISCUSSION" else "issueCount"}}}' for n in names)
+    found = graphql(f"query PublicActivity({params}){{{fields}}}",
+                    {n: PUBLIC_SEARCHES[n][1].format(login) for n in names})
+    return {n: found[n].get("issueCount", found[n].get("discussionCount")) for n in names}
+
+
+YEARS_PER_QUERY = 5
+
+
+def fetch_year_calendars(login, years, today):
+    """{year: contribution calendar} for each of the years, several years per query."""
+    years, calendars = sorted(years), {}
+    for start in range(0, len(years), YEARS_PER_QUERY):
+        group = years[start:start + YEARS_PER_QUERY]
+        fields = " ".join(
+            f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{min(f"{y}-12-31", today.isoformat())}T23:59:59Z")'
+            "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}"
+            for y in group)
+        user = graphql(f"query YearCalendars($login:String!){{user(login:$login){{{fields}}}}}", {"login": login})["user"]
+        calendars.update({y: user[f"y{y}"]["contributionCalendar"] for y in group})
+    return calendars
+
+
+# What fetch_data() returns, for the `data` of each card.
 DATA = {
     "metrics": {
         "description": "Totals of the profile: repos (own ones that are not forks, plus the featured ones), "
-                       "contributions and prs of the last year, stars, followers.",
-        "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GET /users/{login}/repos"],
+                       "contributions and prs of the last year, stars, followers. Only when a tile or the level "
+                       "asks for it: reviews, issues and contributed_to (other owners' public repos) of the last "
+                       "year, contributions_all_time, discussions_answered and merged_pr_ratio (public, all time; "
+                       "a percentage, or null without pull requests) and level (1 to 10, public activity).",
+        "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GraphQL search",
+                "GET /users/{login}/repos"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
     },
     "calendar": {
@@ -91,12 +162,9 @@ DATA = {
 def fetch_data(cfg):
     """All the live data of a run: one value for each key of DATA."""
     login = cfg["login"]
-    user = graphql(
-        """query($login:String!){user(login:$login){followers{totalCount}
-            contributionsCollection{totalPullRequestContributions
-              contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}""",
-        {"login": login},
-    )["user"]
+    wanted = set(cfg.get("tiles") or ())
+    level = bool(cfg.get("level"))
+    user = graphql(profile_query(wanted), {"login": login})["user"]
     contrib = user["contributionsCollection"]
     calendar = contrib["contributionCalendar"]
 
@@ -122,4 +190,33 @@ def fetch_data(cfg):
         "stars": sum(r["stargazers_count"] for r in owned),
         "followers": user["followers"]["totalCount"],
     }
+    if "reviews" in wanted:
+        metrics["reviews"] = contrib["totalPullRequestReviewContributions"]
+    if "issues" in wanted:
+        metrics["issues"] = contrib["totalIssueContributions"]
+    if "contributed_to" in wanted:
+        metrics["contributed_to"] = other_repositories(contrib, login)
+    if "contributions_all_time" in wanted:
+        years = fetch_year_calendars(login, contrib["contributionYears"], ctx.today)
+        metrics["contributions_all_time"] = sum(c["totalContributions"] for c in years.values())
+
+    names = set()
+    if "merged_pr_ratio" in wanted:
+        names |= {"merged", "unmerged"}
+    if "discussions_answered" in wanted:
+        names.add("answers")
+    if level:
+        names |= set(PUBLIC_SEARCHES)
+    counts = public_counts(login, names) if names else {}
+    if "merged_pr_ratio" in wanted:
+        decided = counts["merged"] + counts["unmerged"]
+        metrics["merged_pr_ratio"] = counts["merged"] * 100 // decided if decided else None
+    if "discussions_answered" in wanted:
+        metrics["discussions_answered"] = counts["answers"]
+    if level:
+        public = [r for r in owned if not r.get("private")]
+        metrics["level"] = level_of({
+            "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
+            "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
+        })
     return {"metrics": metrics, "calendar": calendar, "languages": languages, "projects": projects}

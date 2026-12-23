@@ -1,4 +1,6 @@
-"""Profile signal: four numbers from GitHub, each on its tile."""
+"""Profile signal: up to four numbers from GitHub, each on its tile, and an optional level."""
+import sys
+
 from ..card import Card, image
 from ..drawing import IW, IX, M, PX, W, bar, fmt_full, svg, t, tile
 from ..state import ctx
@@ -6,10 +8,29 @@ from ..styles import mono, retro
 from ..window import shell, titles, window_title
 
 TILE_COLORS = ("c-blue", "c-cyan", "c-purple", "c-green")
+TILE_METRICS = ("repos", "contributions", "prs", "stars", "followers", "production", "reviews", "issues",
+                "discussions_answered", "merged_pr_ratio", "contributed_to", "contributions_all_time")
+
+
+def check_tiles(tiles):
+    """Stops before any request when "tiles" cannot be drawn."""
+    unknown = [k for k in tiles if k not in TILE_METRICS]
+    if unknown:
+        sys.exit(f"tiles: unknown {unknown}; use {', '.join(TILE_METRICS)}.")
+    if len(tiles) > len(TILE_COLORS):
+        sys.exit(f"tiles: {len(tiles)} were given, at most {len(TILE_COLORS)} fit.")
+
+
+def tile_value(key, value):
+    """(text of the tile, fraction of its bar or None for no bar)."""
+    if key == "merged_pr_ratio":
+        return ("—", None) if value is None else (f"{value}%", value / 100)
+    text = f"{value // 100000 / 10}M" if value >= 1_000_000 else str(value)
+    return text, value / milestone(value)
 
 
 def milestone(v):
-    for m in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000):
+    for m in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000):
         if v <= m:
             return m
     return v
@@ -17,7 +38,7 @@ def milestone(v):
 
 def build_signal(cfg, metrics):
     metrics = dict(metrics, production=sum(1 for p in cfg["projects"] if p["kind"] == "prod"))
-    tiles = [(ctx.text[f"tile_{k}"], metrics[k], TILE_COLORS[i]) for i, k in enumerate(cfg["tiles"])]
+    tiles = [(ctx.text[f"tile_{k}"], *tile_value(k, metrics[k]), TILE_COLORS[i]) for i, k in enumerate(cfg["tiles"])]
     top, ph = PX, 218
     h = top + ph + 16 + M
     defs, body = shell(W, h, title=window_title("signal", ctx.text["sig_title"], "profile — signal"))
@@ -25,19 +46,24 @@ def build_signal(cfg, metrics):
                    ident="profileSignal", name="signal", cell=1)
     gap = 14
     tw = (IW - 3 * gap) / 4
-    for i, (label, value, color) in enumerate(tiles):
+    for i, (label, value, frac, color) in enumerate(tiles):
         x, y = IX + i * (tw + gap), top + 78
         body += tile(x, y, tw, 104)
         body += t(x + 18, y + 28, label.upper(), 10.5 if retro() else 11, "t2", "700",
                   extra=f'letter-spacing="{0.4 if mono() else 1}"', mono=mono())
         weight = "700" if ctx.theme in ("win11", "macos") else "800"
-        body += t(x + 18, y + 70, str(value), 36, color, weight, mono=mono())
-        body += bar(x + 18, y + 84, tw - 36, 8, value / milestone(value), cls=color)
+        body += t(x + 18, y + 70, value, 36, color, weight, mono=mono())
+        if frac is not None:
+            body += bar(x + 18, y + 84, tw - 36, 8, frac, cls=color)
     updated = f"{ctx.text['updated']} {fmt_full(ctx.today)}"
     if ctx.theme == "sql":
         updated = f"{len(tiles)} rows in set (0.01 sec) · {updated}"
     body += t(W - IX, top + ph - 10, updated, 10.5, "t2", anchor="end", mono=mono())
-    title = f"{ctx.text['sig_title']}: " + ", ".join(f"{v} {k}" for k, v, _ in tiles)
+    title = f"{ctx.text['sig_title']}: " + ", ".join(f"{v} {k}" for k, v, *_ in tiles)
+    if cfg["level"]:
+        level = ctx.text["level"].format(n=metrics["level"])
+        body += t(IX, top + ph - 10, level, 12, "ac", "700", mono=mono())
+        title += f", {level}"
     return {"profile-signal.svg": svg(W, h, title, body, defs)}
 
 
@@ -53,8 +79,10 @@ SIGNAL_CARD = Card(
     data=("metrics",),
     options={
         "tiles": {"type": "array", "maxItems": 4,
-                  "items": {"enum": ["repos", "contributions", "prs", "stars", "followers", "production"]},
+                  "items": {"enum": list(TILE_METRICS)},
                   "default": ["repos", "contributions", "prs", "production"],
                   "description": "The four numbers. production counts the projects whose kind is prod."},
+        "level": {"type": "boolean", "default": False,
+                  "description": "true adds an overall level from 1 to 10, computed from public activity."},
     },
 )

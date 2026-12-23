@@ -62,6 +62,10 @@ STRINGS = {
         "tile_repos": "Public repos", "tile_contributions": "Contributions · 12 mo",
         "tile_prs": "Pull requests · 12 mo", "tile_stars": "Stars earned", "tile_followers": "Followers",
         "tile_production": "In production", "updated": "Updated",
+        "tile_reviews": "Reviews · 12 mo", "tile_issues": "Issues · 12 mo",
+        "tile_discussions_answered": "Accepted answers", "tile_merged_pr_ratio": "PRs merged",
+        "tile_contributed_to": "Other repos · 12 mo", "tile_contributions_all_time": "All-time contribs",
+        "level": "Level {n} of 10",
         "lang_title": "Language stack", "lang_sub": "Weighted by code in public repos", "lang_excl": "excl.",
         "lang_cmd": "stack --by-bytes",
         "tool_title": "Toolkit", "tool_sub": "What I build with", "tool_cmd": "cat ~/.toolkit",
@@ -79,6 +83,10 @@ STRINGS = {
         "tile_repos": "Repos públicos", "tile_contributions": "Contribuciones · 12 m",
         "tile_prs": "Pull requests · 12 m", "tile_stars": "Estrellas", "tile_followers": "Seguidores",
         "tile_production": "En producción", "updated": "Actualizado",
+        "tile_reviews": "Revisiones · 12 m", "tile_issues": "Issues · 12 m",
+        "tile_discussions_answered": "Resp. aceptadas", "tile_merged_pr_ratio": "PR fusionados",
+        "tile_contributed_to": "Repos ajenos · 12 m", "tile_contributions_all_time": "Contrib. históricas",
+        "level": "Nivel {n} de 10",
         "lang_title": "Stack de lenguajes", "lang_sub": "Ponderado por código en repos públicos", "lang_excl": "sin",
         "lang_cmd": "stack --by-bytes",
         "tool_title": "Herramientas", "tool_sub": "Tecnologías que uso en mis proyectos", "tool_cmd": "cat ~/.toolkit",
@@ -630,6 +638,27 @@ def lang_color(name):
     return LANG_COLORS.get(name, "#8b949e")
 
 
+# ───────────────────────── profilestudio/level.py ─────────────────────────
+# Overall level of a profile, from 1 to 10, computed from public activity only.
+
+# signal: (weight, amount that earns the whole weight). The weights add up to 100.
+LEVEL_SIGNALS = {
+    "merged_prs": (30, 1000),
+    "reviews": (20, 1000),
+    "issues": (10, 500),
+    "answers": (10, 100),
+    "stars": (15, 5000),
+    "repos": (15, 100),
+}
+
+
+def level_of(amounts):
+    """amounts: {key of LEVEL_SIGNALS: number}. Logarithmic, so the first contributions count the most."""
+    score = sum(weight * min(1, math.log1p(amounts[key]) / math.log1p(full))
+                for key, (weight, full) in LEVEL_SIGNALS.items())
+    return min(10, 1 + int(score / 10))
+
+
 # ───────────────────────── profilestudio/github.py ─────────────────────────
 # GitHub API: token, requests and the data the cards draw.
 
@@ -685,12 +714,82 @@ def commit_count(repo):
     return int(m.group(1)) if m else len(body)
 
 
-# What fetch_data() returns, for the `data` of each card. Every run asks for all of it.
+# ── data that only some profiles use: asked only when a tile or the level needs it ──
+def profile_query(wanted):
+    """The query of the profile. Some tiles add fields to it, at no extra request."""
+    fields = ""
+    if "reviews" in wanted:
+        fields += " totalPullRequestReviewContributions"
+    if "issues" in wanted:
+        fields += " totalIssueContributions"
+    if "contributed_to" in wanted:
+        for kind in REPOSITORY_KINDS:
+            fields += f" {kind}(maxRepositories:100){{repository{{nameWithOwner isPrivate owner{{login}}}}}}"
+    if "contributions_all_time" in wanted:
+        fields += " contributionYears"
+    return f"""query($login:String!){{user(login:$login){{followers{{totalCount}}
+            contributionsCollection{{totalPullRequestContributions{fields}
+              contributionCalendar{{totalContributions weeks{{contributionDays{{date contributionCount}}}}}}}}}}}}"""
+
+
+REPOSITORY_KINDS = ("commitContributionsByRepository", "issueContributionsByRepository",
+                    "pullRequestContributionsByRepository", "pullRequestReviewContributionsByRepository")
+
+
+def other_repositories(contrib, login):
+    """Public repositories of other owners that the user contributed to in the last year."""
+    return len({c["repository"]["nameWithOwner"] for kind in REPOSITORY_KINDS for c in contrib[kind]
+                if not c["repository"]["isPrivate"] and c["repository"]["owner"]["login"].lower() != login.lower()})
+
+
+# name: (search type, qualifiers after the login). All of them are limited to public items.
+PUBLIC_SEARCHES = {
+    "merged": ("ISSUE", "author:{} is:pr is:public is:merged"),
+    "unmerged": ("ISSUE", "author:{} is:pr is:public is:unmerged is:closed"),
+    "reviews": ("ISSUE", "reviewed-by:{0} -author:{0} is:pr is:public"),
+    "issues": ("ISSUE", "author:{} is:issue is:public"),
+    "answers": ("DISCUSSION", "answered-by:{} is:public"),
+}
+
+
+def public_counts(login, names):
+    """How many public items each search finds, all of them in one query."""
+    names = [n for n in PUBLIC_SEARCHES if n in names]
+    params = ",".join(f"${n}:String!" for n in names)
+    fields = " ".join(f'{n}:search(query:${n},type:{PUBLIC_SEARCHES[n][0]}){{'
+                      f'{"discussionCount" if PUBLIC_SEARCHES[n][0] == "DISCUSSION" else "issueCount"}}}' for n in names)
+    found = graphql(f"query PublicActivity({params}){{{fields}}}",
+                    {n: PUBLIC_SEARCHES[n][1].format(login) for n in names})
+    return {n: found[n].get("issueCount", found[n].get("discussionCount")) for n in names}
+
+
+YEARS_PER_QUERY = 5
+
+
+def fetch_year_calendars(login, years, today):
+    """{year: contribution calendar} for each of the years, several years per query."""
+    years, calendars = sorted(years), {}
+    for start in range(0, len(years), YEARS_PER_QUERY):
+        group = years[start:start + YEARS_PER_QUERY]
+        fields = " ".join(
+            f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{min(f"{y}-12-31", today.isoformat())}T23:59:59Z")'
+            "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}"
+            for y in group)
+        user = graphql(f"query YearCalendars($login:String!){{user(login:$login){{{fields}}}}}", {"login": login})["user"]
+        calendars.update({y: user[f"y{y}"]["contributionCalendar"] for y in group})
+    return calendars
+
+
+# What fetch_data() returns, for the `data` of each card.
 DATA = {
     "metrics": {
         "description": "Totals of the profile: repos (own ones that are not forks, plus the featured ones), "
-                       "contributions and prs of the last year, stars, followers.",
-        "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GET /users/{login}/repos"],
+                       "contributions and prs of the last year, stars, followers. Only when a tile or the level "
+                       "asks for it: reviews, issues and contributed_to (other owners' public repos) of the last "
+                       "year, contributions_all_time, discussions_answered and merged_pr_ratio (public, all time; "
+                       "a percentage, or null without pull requests) and level (1 to 10, public activity).",
+        "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GraphQL search",
+                "GET /users/{login}/repos"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
     },
     "calendar": {
@@ -714,12 +813,9 @@ DATA = {
 def fetch_data(cfg):
     """All the live data of a run: one value for each key of DATA."""
     login = cfg["login"]
-    user = graphql(
-        """query($login:String!){user(login:$login){followers{totalCount}
-            contributionsCollection{totalPullRequestContributions
-              contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}""",
-        {"login": login},
-    )["user"]
+    wanted = set(cfg.get("tiles") or ())
+    level = bool(cfg.get("level"))
+    user = graphql(profile_query(wanted), {"login": login})["user"]
     contrib = user["contributionsCollection"]
     calendar = contrib["contributionCalendar"]
 
@@ -745,6 +841,35 @@ def fetch_data(cfg):
         "stars": sum(r["stargazers_count"] for r in owned),
         "followers": user["followers"]["totalCount"],
     }
+    if "reviews" in wanted:
+        metrics["reviews"] = contrib["totalPullRequestReviewContributions"]
+    if "issues" in wanted:
+        metrics["issues"] = contrib["totalIssueContributions"]
+    if "contributed_to" in wanted:
+        metrics["contributed_to"] = other_repositories(contrib, login)
+    if "contributions_all_time" in wanted:
+        years = fetch_year_calendars(login, contrib["contributionYears"], ctx.today)
+        metrics["contributions_all_time"] = sum(c["totalContributions"] for c in years.values())
+
+    names = set()
+    if "merged_pr_ratio" in wanted:
+        names |= {"merged", "unmerged"}
+    if "discussions_answered" in wanted:
+        names.add("answers")
+    if level:
+        names |= set(PUBLIC_SEARCHES)
+    counts = public_counts(login, names) if names else {}
+    if "merged_pr_ratio" in wanted:
+        decided = counts["merged"] + counts["unmerged"]
+        metrics["merged_pr_ratio"] = counts["merged"] * 100 // decided if decided else None
+    if "discussions_answered" in wanted:
+        metrics["discussions_answered"] = counts["answers"]
+    if level:
+        public = [r for r in owned if not r.get("private")]
+        metrics["level"] = level_of({
+            "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
+            "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
+        })
     return {"metrics": metrics, "calendar": calendar, "languages": languages, "projects": projects}
 
 
@@ -1469,13 +1594,32 @@ HEADER_CARD = Card(
 
 
 # ───────────────────────── profilestudio/cards/signal.py ─────────────────────────
-# Profile signal: four numbers from GitHub, each on its tile.
+# Profile signal: up to four numbers from GitHub, each on its tile, and an optional level.
 
 TILE_COLORS = ("c-blue", "c-cyan", "c-purple", "c-green")
+TILE_METRICS = ("repos", "contributions", "prs", "stars", "followers", "production", "reviews", "issues",
+                "discussions_answered", "merged_pr_ratio", "contributed_to", "contributions_all_time")
+
+
+def check_tiles(tiles):
+    """Stops before any request when "tiles" cannot be drawn."""
+    unknown = [k for k in tiles if k not in TILE_METRICS]
+    if unknown:
+        sys.exit(f"tiles: unknown {unknown}; use {', '.join(TILE_METRICS)}.")
+    if len(tiles) > len(TILE_COLORS):
+        sys.exit(f"tiles: {len(tiles)} were given, at most {len(TILE_COLORS)} fit.")
+
+
+def tile_value(key, value):
+    """(text of the tile, fraction of its bar or None for no bar)."""
+    if key == "merged_pr_ratio":
+        return ("—", None) if value is None else (f"{value}%", value / 100)
+    text = f"{value // 100000 / 10}M" if value >= 1_000_000 else str(value)
+    return text, value / milestone(value)
 
 
 def milestone(v):
-    for m in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000):
+    for m in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000):
         if v <= m:
             return m
     return v
@@ -1483,7 +1627,7 @@ def milestone(v):
 
 def build_signal(cfg, metrics):
     metrics = dict(metrics, production=sum(1 for p in cfg["projects"] if p["kind"] == "prod"))
-    tiles = [(ctx.text[f"tile_{k}"], metrics[k], TILE_COLORS[i]) for i, k in enumerate(cfg["tiles"])]
+    tiles = [(ctx.text[f"tile_{k}"], *tile_value(k, metrics[k]), TILE_COLORS[i]) for i, k in enumerate(cfg["tiles"])]
     top, ph = PX, 218
     h = top + ph + 16 + M
     defs, body = shell(W, h, title=window_title("signal", ctx.text["sig_title"], "profile — signal"))
@@ -1491,19 +1635,24 @@ def build_signal(cfg, metrics):
                    ident="profileSignal", name="signal", cell=1)
     gap = 14
     tw = (IW - 3 * gap) / 4
-    for i, (label, value, color) in enumerate(tiles):
+    for i, (label, value, frac, color) in enumerate(tiles):
         x, y = IX + i * (tw + gap), top + 78
         body += tile(x, y, tw, 104)
         body += t(x + 18, y + 28, label.upper(), 10.5 if retro() else 11, "t2", "700",
                   extra=f'letter-spacing="{0.4 if mono() else 1}"', mono=mono())
         weight = "700" if ctx.theme in ("win11", "macos") else "800"
-        body += t(x + 18, y + 70, str(value), 36, color, weight, mono=mono())
-        body += bar(x + 18, y + 84, tw - 36, 8, value / milestone(value), cls=color)
+        body += t(x + 18, y + 70, value, 36, color, weight, mono=mono())
+        if frac is not None:
+            body += bar(x + 18, y + 84, tw - 36, 8, frac, cls=color)
     updated = f"{ctx.text['updated']} {fmt_full(ctx.today)}"
     if ctx.theme == "sql":
         updated = f"{len(tiles)} rows in set (0.01 sec) · {updated}"
     body += t(W - IX, top + ph - 10, updated, 10.5, "t2", anchor="end", mono=mono())
-    title = f"{ctx.text['sig_title']}: " + ", ".join(f"{v} {k}" for k, v, _ in tiles)
+    title = f"{ctx.text['sig_title']}: " + ", ".join(f"{v} {k}" for k, v, *_ in tiles)
+    if cfg["level"]:
+        level = ctx.text["level"].format(n=metrics["level"])
+        body += t(IX, top + ph - 10, level, 12, "ac", "700", mono=mono())
+        title += f", {level}"
     return {"profile-signal.svg": svg(W, h, title, body, defs)}
 
 
@@ -1519,9 +1668,11 @@ SIGNAL_CARD = Card(
     data=("metrics",),
     options={
         "tiles": {"type": "array", "maxItems": 4,
-                  "items": {"enum": ["repos", "contributions", "prs", "stars", "followers", "production"]},
+                  "items": {"enum": list(TILE_METRICS)},
                   "default": ["repos", "contributions", "prs", "production"],
                   "description": "The four numbers. production counts the projects whose kind is prod."},
+        "level": {"type": "boolean", "default": False,
+                  "description": "true adds an overall level from 1 to 10, computed from public activity."},
     },
 )
 
@@ -1960,6 +2111,7 @@ def main():
     ctx.theme = cfg["theme"]
     if ctx.theme not in THEMES:
         sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
+    check_tiles(cfg["tiles"])
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
     if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors

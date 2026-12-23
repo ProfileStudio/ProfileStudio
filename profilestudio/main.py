@@ -23,6 +23,7 @@ from .langs import lang_segments
 from .github import fetch_data, get_token
 from .badge import build_badge
 from .registry import CARDS, option_defaults
+from .cards.signal import check_tiles
 from .readme import build_preview, build_readme
 
 LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
@@ -46,6 +47,7 @@ def main():
     ctx.theme = cfg["theme"]
     if ctx.theme not in THEMES:
         sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
+    check_tiles(cfg["tiles"])
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
     if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors

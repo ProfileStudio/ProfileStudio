@@ -87,6 +87,9 @@ def _scenarios():
     variant("header-fetch", changes={"fetch": [["os", "Example OS"], ["editor", "Ed"], ["shell", "sh"]]})
 
     variant("tiles", changes={"tiles": ["stars", "followers", "prs", "repos"]})
+    variant("tiles-activity", changes={"tiles": ["reviews", "issues", "discussions_answered", "merged_pr_ratio"]})
+    variant("tiles-history-level", "classic", changes={
+        "tiles": ["contributed_to", "contributions_all_time", "merged_pr_ratio", "reviews"], "level": True, "lang": "es"})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

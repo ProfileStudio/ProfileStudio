@@ -47,7 +47,9 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
 - **Header**: name, role, bio and tags, plus an animated GIF, a still image, a neofetch-style
   panel or nothing on the right.
 - **Profile signal**: four live stats of your choice (repos, contributions, pull requests, stars,
-  followers, projects in production).
+  followers, projects in production, reviews, issues, accepted discussion answers, share of pull
+  requests merged, other people's repos you contributed to, all-time contributions) and an optional
+  level from your public activity, off by default.
 - **Selected work**: four project cards with description, stack, status, commit count, last push
   and language split.
 - **Language stack** by bytes of code, and your **toolkit** grouped by area.

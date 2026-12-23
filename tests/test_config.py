@@ -69,6 +69,19 @@ class InvalidValueTest(ConfigTest):
         self.assert_exits(("theme_overrides.css.both", "is not allowed"),
                           {"theme_overrides": {"css": "</style><script>"}})
 
+    def test_unknown_tile(self):
+        self.assert_exits(("tiles", "'commits'", "reviews"), {"tiles": ["commits", "repos", "stars", "prs"]})
+
+    def test_more_tiles_than_fit(self):
+        self.assert_exits("tiles", {"tiles": ["repos", "stars", "prs", "followers", "production"]})
+
+    def test_no_github_call_for_a_bad_tile(self):
+        data = support.load_fixture("small")
+        data["config"]["tiles"] = ["commits"]
+        data["rest"], data["graphql"] = {}, {}
+        with self.assertRaises(SystemExit):
+            support.run_generator(data)
+
     def test_no_github_call_for_a_bad_theme(self):
         data = support.load_fixture("small")
         data["config"]["theme"] = "vaporwave"
@@ -122,16 +135,6 @@ class MissingCheckTest(ConfigTest):
     def test_unknown_language(self):
         """KeyError: 'fr'."""
         self.assert_exits(("lang", "fr"), {"lang": "fr"})
-
-    @unittest.expectedFailure
-    def test_unknown_tile(self):
-        """KeyError: 'tile_commits', after all the GitHub calls."""
-        self.assert_exits("tiles", {"tiles": ["commits", "repos", "stars", "prs"]})
-
-    @unittest.expectedFailure
-    def test_more_tiles_than_fit(self):
-        """IndexError: there are four tile colors."""
-        self.assert_exits("tiles", {"tiles": ["repos", "stars", "prs", "followers", "production"]})
 
     @unittest.expectedFailure
     def test_empty_project_list(self):
