@@ -2,7 +2,7 @@
 
 ## 1. Design
 
-- [ ] 1.1 Write design.md with the module layout, registry and bundling approach
+- [x] 1.1 Write design.md with the module layout, registry and bundling approach
 
 ## 2. Refactor
 
