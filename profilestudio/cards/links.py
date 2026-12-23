@@ -1,7 +1,7 @@
 """Contact and social links: a row of small buttons under the header, one image per link.
 
 GitHub shows an SVG as <img>, where links do nothing, so README.md wraps each image in its own <a>.
-The generic icons are original drawings. See openspec/changes/add-social-links/design.md.
+The generic icons are original drawings. See openspec/changes/archive/2026-12-23-add-social-links/design.md.
 """
 import re
 import sys
