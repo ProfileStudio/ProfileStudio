@@ -1,4 +1,5 @@
 __pycache__/
 preview.html
+!tests/snapshots/*/preview.html
 PLAN-ESCALAMIENTO.md
 CLAUDE.local.md
