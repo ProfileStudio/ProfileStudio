@@ -142,7 +142,7 @@ message with the preview (step 5):
 - Texts: name and bio from their GitHub profile; role from their bio, company or pinned READMEs,
   never invented (with nothing to go on, describe what they build: "Full-stack developer").
   Project labels, descriptions, stacks and statuses from each README. Pills and toolkit from their
-  languages, repository topics and READMEs.
+  languages, repository topics and READMEs. Toolkit logos stay on, in the text color (the default).
 - Existing README content worth keeping (widget, game): keep it at the bottom and say so.
 - The "made with" badge stays on (the default). Say so in the summary: "I added a small badge at
   the bottom that links to the generator; tell me if you want it gone" (`"made_with": false`).
@@ -190,7 +190,8 @@ Ask these when they chose custom, or switched to it from the quick preview.
 
 Show, in one message, the drafts for: display name, role line, bio (about 180 characters), header
 pills (4 to 6), each project's label, description (about 150 characters), stack (4 short items) and
-status line, and the toolkit groups. Ask "anything to change?". Facts you inferred (job, school,
+status line, and the toolkit groups (each tool shows its logo; offer brand colors, `"toolkit_icons":
+"brand"`, or text only, `false`). Ask "anything to change?". Facts you inferred (job, school,
 company, OS) must be confirmed, not assumed.
 
 ## 4. Header media
@@ -249,14 +250,16 @@ Each item is public. List them, ask once, run only what they approve.
    commits, run `python3 <skill>/scripts/backup.py create` inside the clone before pushing. It saves
    the profile as it is on GitHub now to a `backup/<date>` branch of the same repository (public,
    like the repository) and does nothing when that state is already saved. Tell them the branch name.
-1. Commit and push `README.md assets data scripts .gitignore`. If `git push` hangs or asks for a
+1. Commit and push `README.md assets data scripts .gitignore` (`data/icons/` holds the toolkit logos
+   the generator downloaded). If `git push` hangs or asks for a
    password (no credential helper on that machine), push with the `gh` login instead of waiting:
    `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push`. `backup.py`
    already does this on its own.
 2. Missing descriptions or topics on the featured repos: `gh repo edit <owner>/<repo> --description "..." --add-topic a,b`.
    If a repo already has a description, ask before replacing it.
 3. Weekly refresh: copy `templates/update-profile.yml` to `.github/workflows/`. It does nothing until
-   they add a `PROFILE_TOKEN` secret (a read-only token they create themselves).
+   they add a `PROFILE_TOKEN` secret (a read-only token they create themselves). If they already have
+   an older copy, replace it, so new logos get committed too.
 
 Only the user can do these (say so; do not try):
 - Pin repositories: profile → "Customize your pins" (no API).

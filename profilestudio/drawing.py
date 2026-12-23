@@ -2,7 +2,9 @@
 import datetime as dt
 import html
 import math
+import unicodedata
 
+from .icons import ICON_GAP, ICON_SIZE, icon_mark
 from .state import ctx
 from .strings import STRINGS
 from .styles import codey, retro, style, term
@@ -24,6 +26,36 @@ def text_width(s, size, bold=False, mono=False):
     """Estimated width in px. Conservative: fonts differ between systems."""
     mono = mono or ctx.theme in ("vim", "handheld", "crt", "sql")  # their body font is monospace too
     return len(s) * size * (0.62 if mono else 0.6 if bold else 0.55)
+
+
+# Pills with a logo start their text at a fixed point, so an error of the estimate is not split between
+# both sides as in centered pills. These widths, in thousandths of the size, are the wider of Segoe UI
+# and Arial for each character, rounded to a few groups ("+" raised for Tahoma).
+ICON_CHIP_GROUPS = {
+    240: "'ijl|",
+    280: ' !,.:;I[]',
+    330: '()`frt{}',
+    390: '"*-/\\',
+    500: 'Jcksvxyz',
+    560: '$0123456789?L_aehnu',
+    600: '#FTZbdgopq',
+    670: '<=>ABEKPSVXY^~',
+    720: '+CDHNRUw',
+    780: '&GOQ',
+    850: 'm',
+    920: '%MW',
+    1000: '@',
+}
+ICON_CHIP_WIDTHS = {c: width for width, chars in ICON_CHIP_GROUPS.items() for c in chars}
+
+
+def icon_chip_text_width(s, size, mono=False):
+    """Width of the text after a logo. mono: the chip is drawn in a monospace font."""
+    if ctx.theme in ("handheld", "crt"):  # Lucida Console and Courier are the widest monospace fonts
+        return len(s) * size * 0.605
+    if mono or ctx.theme in ("vim", "sql"):  # Consolas 0.55, Cascadia 0.59, Menlo and Liberation 0.6
+        return len(s) * size * 0.58
+    return sum(ICON_CHIP_WIDTHS.get(c, 1000 if unicodedata.east_asian_width(c) in "WF" else 600) for c in s) * size / 1000
 
 
 def wrap(s, size, width, bold=False):
@@ -108,15 +140,24 @@ def bevel(x, y, w, h, raised=True):
             + r(x, y + h - 1, w, 1, "hi") + r(x + w - 1, y, 1, h, "hi"))
 
 
-def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False):
-    """quoted: the editor theme shows stack items as "strings", two characters wider."""
+def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False, icons=None):
+    """quoted: the editor theme shows stack items as "strings", two characters wider.
+
+    icons: {label: Icon} for the chips that show a logo before the label.
+    """
     x, row, out = x0, 0, []
     for label in labels:
-        w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
+        icon = (icons or {}).get(label)
+        if icon:  # the quoted text is monospace
+            text = f'"{label}"' if quoted else label
+            right_pad = pad - (2 if quoted or ctx.theme in ("vim", "sql", "handheld", "crt") else 3.5)
+            w = pad + ICON_SIZE + ICON_GAP + icon_chip_text_width(text, size, mono=quoted) + right_pad
+        else:
+            w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
         if x + w > max_x and x > x0:
             row += 1
             x = x0
-        out.append((label, x, row, w))
+        out.append((label, x, row, w, icon, pad))
         x += w + gap
     return out, row + 1
 
@@ -125,7 +166,7 @@ def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
     parts = []
     rx = {"terminal": 4, "editor": 3, "classic": 0, "win11": 4, "macos": h / 2, "ide": 4, "vim": 2,
           "notebook": 3, "handheld": 0, "crt": 0, "browser": 6, "sql": 0, "git": 4}[ctx.theme]
-    for label, x, row, w in items:
+    for label, x, row, w, icon, pad in items:
         y = y0 + row * (h + row_gap)
         text, cls_text = label, tcls
         if ctx.theme == "classic":  # raised buttons
@@ -135,8 +176,12 @@ def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
             parts.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{rx}" class="{"pill" if pill else "chip"}" stroke-width="1"/>')
             if codey() and not pill:
                 text, cls_text = f'"{label}"', "str"
-        parts.append(t(f"{x + w / 2:.1f}", y + h / 2 + 4.2, text, size, cls_text,
-                       "600" if pill else None, anchor="middle", mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
+        tx, anchor = x + w / 2, "middle"
+        if icon:  # the text starts after the logo, so what the estimate misses stays on the right
+            parts.append(icon_mark(icon, x + pad, y + (h - ICON_SIZE) / 2, cls_text))
+            tx, anchor = x + pad + ICON_SIZE + ICON_GAP, None
+        parts.append(t(f"{tx:.1f}", y + h / 2 + 4.2, text, size, cls_text,
+                       "600" if pill else None, anchor=anchor, mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
     return "".join(parts)
 
 

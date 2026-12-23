@@ -18,12 +18,14 @@ import base64
 import datetime as dt
 import hashlib
 import html
+import http.client
 import json
 import math
 import os
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -561,21 +563,34 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def css_fill(css, cls):
+    """The fill that css gives to a class, or None."""
+    found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])fill:([^;}]+)", css)
+    return found[-1].strip() if found else None
+
+
+def palettes():
+    """The CSS of each palette the run draws: (light or the only one, dark or "")."""
+    css = re.sub(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", r"\1", style(), flags=re.S)
+    return DARK_BLOCK.sub("", css), "".join(DARK_BLOCK.findall(css))
+
+
+def fills(cls):
+    """{"light" and "dark", or "" when there is one palette: the fill of cls in it}."""
+    light, dark = palettes()
+    if not dark:
+        return {"": css_fill(light, cls)}
+    return {"light": css_fill(light, cls), "dark": css_fill(dark, cls) or css_fill(light, cls)}
+
+
 def palette_report():
     """Contrast of text and accent against the card background, per mode. Warnings only."""
-    css = re.sub(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", r"\1", style(), flags=re.S)
-    dark_part = "".join(DARK_BLOCK.findall(css))
-    light_part = DARK_BLOCK.sub("", css)
-
-    def value(part, cls):
-        found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])fill:([^;}]+)", part)
-        return found[-1].strip() if found else None
-
+    light_part, dark_part = palettes()
     warnings = []
     for mode, top, base in (("light", light_part, light_part), ("dark", dark_part, light_part)):
         if ctx.scheme != "auto" and mode != ctx.scheme:
             continue
-        get = lambda cls: value(top, cls) or value(base, cls)
+        get = lambda cls: css_fill(top, cls) or css_fill(base, cls)
         bg = get(".frame")
         for cls, name, need in ((".t1", "text", 4.5), (".t2", "muted text", 3.0), (".ac", "accent", 3.0)):
             fg = get(cls)
@@ -873,6 +888,190 @@ def fetch_data(cfg):
     return {"metrics": metrics, "calendar": calendar, "languages": languages, "projects": projects}
 
 
+# ───────────────────────── profilestudio/icons.py ─────────────────────────
+# Brand logos from one pinned simple-icons release (CC0-1.0), cached in the profile repository.
+#
+# Everything read here, downloaded or cached, is untrusted: only a checked path and color are used.
+# See openspec/changes/add-toolkit-icons/design.md.
+
+ICON_VERSION = "16.41.0"
+ICON_SOURCE = f"https://cdn.jsdelivr.net/npm/simple-icons@{ICON_VERSION}"
+ICON_SIZE = 12
+ICON_GAP = 5
+ICON_CONTRAST = 3  # a brand color below this against the background gives way to the label color
+ICON_ONE_COLOR_THEMES = ("handheld", "crt")
+
+ICON_SLUG = re.compile(r"[a-z0-9_]{1,64}")
+ICON_PATH = re.compile(r"[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9 ,.+-]*")
+ICON_HEX = re.compile(r"[0-9A-Fa-f]{6}")
+ICON_PATH_LIMIT = 100_000
+ICON_RESERVED = {"con", "prn", "aux", "nul", *(f"{p}{n}" for p in ("com", "lpt") for n in range(10))}
+
+# Common spellings whose slug is not the plain one; None: no logo (the plain slug is another brand)
+ICON_ALIASES = {
+    "c#": None, "f#": "fsharp", "shell": None, "make": None,
+    "golang": "go", "java": "openjdk", "js": "javascript", "ts": "typescript", "html": "html5", "css3": "css",
+    "scss": "sass", "bash": "gnubash", "objective-c": None,
+    "node": "nodedotjs", "nodejs": "nodedotjs", "node js": "nodedotjs",
+    "next": "nextdotjs", "nextjs": "nextdotjs", "nuxtjs": "nuxt", "nuxt.js": "nuxt",
+    "vue": "vuedotjs", "vuejs": "vuedotjs", "react.js": "react", "reactjs": "react", "react native": "react",
+    "sveltekit": "svelte", "express.js": "express", "expressjs": "express", "nest": "nestjs",
+    "rails": "rubyonrails", "tailwind": "tailwindcss", "material ui": "mui", "d3.js": "d3",
+    "threejs": "threedotjs",
+    "asp.net": "dotnet", "asp.net core": "dotnet", ".net core": "dotnet", ".net framework": "dotnet",
+    "postgres": "postgresql", "mongo": "mongodb", "elastic": "elasticsearch",
+    "kafka": "apachekafka", "spark": "apachespark", "airflow": "apacheairflow", "k8s": "kubernetes",
+    "argo cd": "argo", "argocd": "argo", "gcp": "googlecloud", "google cloud platform": "googlecloud",
+    "arch": "archlinux", "unreal": "unrealengine", "intellij": "intellijidea", "sklearn": "scikitlearn",
+    "jupyter notebook": "jupyter", "vim script": "vim",
+}
+ICON_TITLE_CHARS = {"+": "plus", ".": "dot", "&": "and", "đ": "d", "ħ": "h", "ı": "i", "ĸ": "k", "ŀ": "l",
+                    "ł": "l", "ß": "ss", "ŧ": "t", "ø": "o"}
+
+
+class Icon(NamedTuple):
+    slug: str
+    hex: str  # brand color, without "#"
+    d: str    # path on a 24 x 24 box
+
+
+def icon_slug(name):
+    """The simple-icons slug of a technology name, or None."""
+    key = " ".join(name.lower().split())
+    if key in ICON_ALIASES:
+        slug = ICON_ALIASES[key]
+    elif "#" in key:  # dropping it would turn "X#" into the logo of "X"
+        slug = None
+    else:  # the title rules of simple-icons
+        text = "".join(ICON_TITLE_CHARS.get(c, c) for c in key)
+        slug = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", text))
+    if slug and ICON_SLUG.fullmatch(slug) and slug not in ICON_RESERVED:
+        return slug
+    return None
+
+
+def checked_icon(slug, color, path):
+    """An Icon from untrusted values, or ValueError."""
+    if not (isinstance(color, str) and ICON_HEX.fullmatch(color)):
+        raise ValueError(f"{slug}: not a color")
+    if not (isinstance(path, str) and len(path) <= ICON_PATH_LIMIT and ICON_PATH.fullmatch(path)):
+        raise ValueError(f"{slug}: not a path")
+    return Icon(slug, color, path)
+
+
+def icon_download(url, limit):
+    """GET from the icon host. Not request(): that one sends the GitHub token."""
+    req = urllib.request.Request(url, headers={"User-Agent": "profile-cards"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = resp.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("answer too large")
+    return data
+
+
+def icon_colors(data):
+    """{slug: brand color} of the release, from its data file."""
+    entries = json.loads(data.decode("utf-8"))
+    if isinstance(entries, dict):
+        entries = entries.get("icons")
+    colors = {e["slug"]: e["hex"] for e in entries or []
+              if isinstance(e, dict) and isinstance(e.get("slug"), str) and isinstance(e.get("hex"), str)}
+    if not colors:  # never take an unreadable index for "no icon exists"
+        raise ValueError("no icons in the index")
+    return colors
+
+
+def icon_path_of(slug, data):
+    """The path of a downloaded icon. The rest of the SVG is dropped."""
+    text = data.decode("utf-8")
+    paths = re.findall(r'<path d="([^"]*)"\s*/>', text)
+    if len(paths) != 1 or text.count("<path") != 1:
+        raise ValueError(f"{slug}: expected one path")
+    return paths[0]
+
+
+def read_icon(file, slug):
+    """(True, Icon or None if there is no such icon) from a valid cache file, else (False, None)."""
+    try:
+        if file.stat().st_size > 2 * ICON_PATH_LIMIT:
+            return False, None
+        entry = json.loads(file.read_text(encoding="utf-8"))
+        if entry["version"] != ICON_VERSION:
+            return False, None
+        if entry.get("absent") is True:
+            return True, None
+        return True, checked_icon(slug, entry["hex"], entry["d"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return False, None
+
+
+def write_icon(file, entry):
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes((json.dumps({"version": ICON_VERSION, **entry}) + "\n").encode("utf-8"))
+    except OSError as error:
+        print(f"  warning: could not save {file.name} ({error})")
+
+
+def fetch_icons(slugs, folder):
+    """Downloads and caches the icons of slugs. What fails is left for a later run."""
+    found = {}
+    failed = (OSError, ValueError, TypeError, RecursionError, http.client.HTTPException)
+    try:
+        colors = icon_colors(icon_download(f"{ICON_SOURCE}/data/simple-icons.json", 4_000_000))
+        for slug in slugs:
+            if slug not in colors:
+                write_icon(folder / f"{slug}.json", {"absent": True})
+                continue
+            data = icon_download(f"{ICON_SOURCE}/icons/{slug}.svg", 2 * ICON_PATH_LIMIT)
+            try:
+                icon = checked_icon(slug, colors[slug], icon_path_of(slug, data))
+            except ValueError as error:
+                print(f"  warning: icon not used, {error}")
+                continue
+            found[slug] = icon
+            write_icon(folder / f"{slug}.json", {"hex": icon.hex, "d": icon.d})
+    except failed as error:
+        print(f"  warning: icons not downloaded ({error}); those pills show text only until a later run.")
+    return found
+
+
+def load_icons(names):
+    """{name: Icon} for the names with a logo, from data/icons/ or, once, from the network."""
+    folder = ctx.root / "data" / "icons"
+    slugs = {name: icon_slug(name) for name in names}
+    found, missing = {}, []
+    for slug in dict.fromkeys(filter(None, slugs.values())):
+        cached, icon = read_icon(folder / f"{slug}.json", slug)
+        if cached:
+            found[slug] = icon
+        else:
+            missing.append(slug)
+    if missing:
+        found.update(fetch_icons(missing, folder))
+    return {name: found[slug] for name, slug in slugs.items() if found.get(slug)}
+
+
+def icon_mark(icon, x, y, cls, size=ICON_SIZE):
+    """The logo with its top left corner at x, y. cls gives its color; "si-<slug>" allows the brand one."""
+    return (f'<path transform="translate({x:.1f} {y:.1f}) scale({size / 24:g})" d="{icon.d}" '
+            f'class="{cls} si-{icon.slug}"/>')
+
+
+def brand_style(icons, background=".chip"):
+    """<style> with the brand color of each icon, in the palettes where it can be read on background."""
+    if ctx.theme in ICON_ONE_COLOR_THEMES:
+        return ""
+    css = ""
+    unique = sorted(set(icons))
+    for mode, fill in fills(background).items():
+        rules = "".join(f".si-{i.slug}{{fill:#{i.hex}}}" for i in unique
+                        if fill and (contrast(f"#{i.hex}", fill) or 0) >= ICON_CONTRAST)
+        if rules:
+            css += f"@media (prefers-color-scheme:{mode}){{{rules}}}" if mode else rules
+    return f"<style>{css}</style>" if css else ""
+
+
 # ───────────────────────── profilestudio/drawing.py ─────────────────────────
 # Shared drawing helpers: sizes, text, chips, tiles and bars. They return pieces of SVG as text.
 
@@ -893,6 +1092,36 @@ def text_width(s, size, bold=False, mono=False):
     """Estimated width in px. Conservative: fonts differ between systems."""
     mono = mono or ctx.theme in ("vim", "handheld", "crt", "sql")  # their body font is monospace too
     return len(s) * size * (0.62 if mono else 0.6 if bold else 0.55)
+
+
+# Pills with a logo start their text at a fixed point, so an error of the estimate is not split between
+# both sides as in centered pills. These widths, in thousandths of the size, are the wider of Segoe UI
+# and Arial for each character, rounded to a few groups ("+" raised for Tahoma).
+ICON_CHIP_GROUPS = {
+    240: "'ijl|",
+    280: ' !,.:;I[]',
+    330: '()`frt{}',
+    390: '"*-/\\',
+    500: 'Jcksvxyz',
+    560: '$0123456789?L_aehnu',
+    600: '#FTZbdgopq',
+    670: '<=>ABEKPSVXY^~',
+    720: '+CDHNRUw',
+    780: '&GOQ',
+    850: 'm',
+    920: '%MW',
+    1000: '@',
+}
+ICON_CHIP_WIDTHS = {c: width for width, chars in ICON_CHIP_GROUPS.items() for c in chars}
+
+
+def icon_chip_text_width(s, size, mono=False):
+    """Width of the text after a logo. mono: the chip is drawn in a monospace font."""
+    if ctx.theme in ("handheld", "crt"):  # Lucida Console and Courier are the widest monospace fonts
+        return len(s) * size * 0.605
+    if mono or ctx.theme in ("vim", "sql"):  # Consolas 0.55, Cascadia 0.59, Menlo and Liberation 0.6
+        return len(s) * size * 0.58
+    return sum(ICON_CHIP_WIDTHS.get(c, 1000 if unicodedata.east_asian_width(c) in "WF" else 600) for c in s) * size / 1000
 
 
 def wrap(s, size, width, bold=False):
@@ -977,15 +1206,24 @@ def bevel(x, y, w, h, raised=True):
             + r(x, y + h - 1, w, 1, "hi") + r(x + w - 1, y, 1, h, "hi"))
 
 
-def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False):
-    """quoted: the editor theme shows stack items as "strings", two characters wider."""
+def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False, icons=None):
+    """quoted: the editor theme shows stack items as "strings", two characters wider.
+
+    icons: {label: Icon} for the chips that show a logo before the label.
+    """
     x, row, out = x0, 0, []
     for label in labels:
-        w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
+        icon = (icons or {}).get(label)
+        if icon:  # the quoted text is monospace
+            text = f'"{label}"' if quoted else label
+            right_pad = pad - (2 if quoted or ctx.theme in ("vim", "sql", "handheld", "crt") else 3.5)
+            w = pad + ICON_SIZE + ICON_GAP + icon_chip_text_width(text, size, mono=quoted) + right_pad
+        else:
+            w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
         if x + w > max_x and x > x0:
             row += 1
             x = x0
-        out.append((label, x, row, w))
+        out.append((label, x, row, w, icon, pad))
         x += w + gap
     return out, row + 1
 
@@ -994,7 +1232,7 @@ def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
     parts = []
     rx = {"terminal": 4, "editor": 3, "classic": 0, "win11": 4, "macos": h / 2, "ide": 4, "vim": 2,
           "notebook": 3, "handheld": 0, "crt": 0, "browser": 6, "sql": 0, "git": 4}[ctx.theme]
-    for label, x, row, w in items:
+    for label, x, row, w, icon, pad in items:
         y = y0 + row * (h + row_gap)
         text, cls_text = label, tcls
         if ctx.theme == "classic":  # raised buttons
@@ -1004,8 +1242,12 @@ def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
             parts.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{rx}" class="{"pill" if pill else "chip"}" stroke-width="1"/>')
             if codey() and not pill:
                 text, cls_text = f'"{label}"', "str"
-        parts.append(t(f"{x + w / 2:.1f}", y + h / 2 + 4.2, text, size, cls_text,
-                       "600" if pill else None, anchor="middle", mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
+        tx, anchor = x + w / 2, "middle"
+        if icon:  # the text starts after the logo, so what the estimate misses stays on the right
+            parts.append(icon_mark(icon, x + pad, y + (h - ICON_SIZE) / 2, cls_text))
+            tx, anchor = x + pad + ICON_SIZE + ICON_GAP, None
+        parts.append(t(f"{tx:.1f}", y + h / 2 + 4.2, text, size, cls_text,
+                       "600" if pill else None, anchor=anchor, mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
     return "".join(parts)
 
 
@@ -1847,12 +2089,16 @@ LANGUAGES_CARD = Card(
 
 def build_toolkit(cfg):
     groups = cfg["toolkit"]
+    mode = cfg["toolkit_icons"]
+    if not (isinstance(mode, bool) or mode == "brand"):
+        sys.exit(f'toolkit_icons: {mode!r} is not true, false or "brand".')
+    icons = load_icons([item for g in groups for item in g["items"]]) if mode else {}
     label_w, x0, right = 128, IX, W - IX
     top = PX
     y = top + 84
     rows = []
     for g in groups:
-        chips, n = layout_chips(g["items"], x0 + label_w, right, quoted=codey())
+        chips, n = layout_chips(g["items"], x0 + label_w, right, quoted=codey(), icons=icons)
         block_h = n * 30 - 6
         rows.append((g["label"], chips, y, block_h))
         y += block_h + 18
@@ -1868,6 +2114,8 @@ def build_toolkit(cfg):
         if i < len(rows) - 1:
             sy = ytop + block_h + 9
             body += f'<line x1="{x0}" y1="{sy}" x2="{right}" y2="{sy}" class="sep" stroke-width="1" stroke-opacity="0.7"/>'
+    if mode == "brand":
+        defs += brand_style(icons.values())
     title = f"{ctx.text['tool_title']}: " + "; ".join(f"{g['label']}: {', '.join(g['items'])}" for g in groups)
     return {"toolkit.svg": svg(W, h, title, body, defs)}
 
@@ -1888,6 +2136,11 @@ TOOLKIT_CARD = Card(
             "items": {"type": "object", "required": ["label", "items"],
                       "properties": {"label": {"type": "string"},
                                      "items": {"type": "array", "items": {"type": "string"}}}},
+        },
+        "toolkit_icons": {
+            "type": ["boolean", "string"], "enum": [True, False, "brand"], "default": True,
+            "description": 'Logo before each tool: true in the color of the text, "brand" in the '
+                           "brand color, false for text only.",
         },
     },
 )

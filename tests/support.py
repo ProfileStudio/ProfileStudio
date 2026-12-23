@@ -97,6 +97,43 @@ class FakeGitHub:
         return self._find("commits", repo)
 
 
+# Invented logos: slug -> brand color. The colors cover both sides of the contrast rule.
+FAKE_ICONS = {
+    "python": "3776AB", "go": "00ADD8", "git": "F05032", "docker": "2496ED", "linux": "FCC624",
+    "django": "092E20", "fastapi": "009688", "nodedotjs": "5FA04E", "graphql": "E10098", "rabbitmq": "FF6600",
+    "apachekafka": "231F20", "react": "61DAFB", "nextdotjs": "000000", "svelte": "FF3E00",
+    "tailwindcss": "06B6D4", "vite": "9135FF", "postgresql": "4169E1", "redis": "FF4438", "sqlite": "003B57",
+    "kubernetes": "326CE5", "terraform": "844FBA", "githubactions": "2088FF", "prometheus": "E6522C",
+    "grafana": "F46800", "kotlin": "7F52FF", "flutter": "02569B", "pytest": "0A9EDC", "googlecloud": "4285F4",
+    "elasticsearch": "005571", "sentry": "362D59", "springboot": "6DB33F", "dotnet": "512BD4",
+    "white": "FFFFFF",
+}
+
+
+def fake_path(slug):
+    """A small invented shape, different for each slug."""
+    n = sum(map(ord, slug)) % 9
+    return f"M12 {n}L22 22H2z"
+
+
+class FakeIcons:
+    """Stands in for icon_download(): an index and one SVG per slug of icons."""
+
+    def __init__(self, icons=FAKE_ICONS, error=None, svg=None):
+        self.icons, self.error = icons, error
+        self.svg = svg or (lambda slug: (f'<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+                                         f'<title>{slug}</title><path d="{fake_path(slug)}"/></svg>'))
+        self.urls = []
+
+    def __call__(self, url, limit):
+        self.urls.append(url)
+        if self.error:
+            raise self.error
+        if url.endswith("/data/simple-icons.json"):
+            return json.dumps([{"slug": slug, "hex": color} for slug, color in self.icons.items()]).encode()
+        return self.svg(url.rsplit("/", 1)[1][:-len(".svg")]).encode()
+
+
 def _no_network(*args, **kwargs):
     raise AssertionError(f"A test tried to use the network: {args[0] if args else kwargs}")
 
@@ -108,10 +145,12 @@ def install(module, fake, today):
     module.commit_count = fake.commit_count
     module.get_token = lambda: FAKE_TOKEN
     module.utc_today = lambda: today
+    module.icon_download = FakeIcons()
 
 
 class Result:
-    def __init__(self, outputs, stdout, module, fake):
+    def __init__(self, outputs, stdout, module, fake, cache):
+        self.cache = cache  # {"data/icons/<slug>.json": bytes} left in the profile folder
         self.outputs = outputs  # {"assets/header.svg" | "README.md" | "preview.html": bytes}
         self.stdout = stdout
         self.module = module
@@ -127,17 +166,21 @@ class Result:
         return self.outputs[name].decode("utf-8").replace("\r\n", "\n")
 
 
-def run_generator(fixture, files=None, profile_text=None, name="fixture"):
+def run_generator(fixture, files=None, profile_text=None, name="fixture", icons=None, urlopen=_no_network):
     """Runs main() in a temporary profile folder and returns everything it wrote.
 
     fixture: a dict as load_fixture() returns it; its "config" becomes data/profile.json.
     files: {relative path: bytes} to add to the folder, such as a header image.
     profile_text: written as data/profile.json instead of the config (False writes no file).
+    icons: replaces the icon download (a FakeIcons); False leaves it, with urlopen answering.
     Errors of the generator, SystemExit included, reach the caller.
     """
     module = load_generator()
     fake = FakeGitHub(fixture, name)
+    real_download = module.icon_download
     install(module, fake, dt.date.fromisoformat(fixture["today"]))
+    if icons is not None:  # False keeps the real download, for tests that watch urlopen
+        module.icon_download = icons or real_download
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "data").mkdir()
@@ -151,13 +194,15 @@ def run_generator(fixture, files=None, profile_text=None, name="fixture"):
 
         out = io.StringIO()
         with mock.patch.object(sys, "argv", ["generate.py", "--root", str(root)]), \
-                mock.patch.object(urllib.request, "urlopen", _no_network), \
+                mock.patch.object(urllib.request, "urlopen", urlopen), \
                 contextlib.redirect_stdout(out):
             module.main()
 
         written = sorted((root / "assets").glob("*.svg")) + [root / "README.md", root / "preview.html"]
         outputs = {path.relative_to(root).as_posix(): path.read_bytes() for path in written if path.is_file()}
-    return Result(outputs, out.getvalue(), module, fake)
+        cache = {path.relative_to(root).as_posix(): path.read_bytes()
+                 for path in sorted((root / "data" / "icons").glob("*.json"))}
+    return Result(outputs, out.getvalue(), module, fake, cache)
 
 
 # ───────────────────────── header images ─────────────────────────

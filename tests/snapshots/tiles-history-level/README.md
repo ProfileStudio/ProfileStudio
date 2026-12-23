@@ -11,7 +11,7 @@
 
 <img src="assets/languages.svg?v=c6c5d8be" width="100%" alt="Stack de lenguajes">
 
-<img src="assets/toolkit.svg?v=dd913d90" width="100%" alt="Languages: Python, Go, SQL; Tools: Git, Docker, Linux">
+<img src="assets/toolkit.svg?v=455ca24a" width="100%" alt="Languages: Python, Go, SQL; Tools: Git, Docker, Linux">
 
 ## Señal de constancia
 

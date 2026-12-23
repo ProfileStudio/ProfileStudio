@@ -54,7 +54,7 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   apagado por defecto.
 - **Trabajo seleccionado**: cuatro tarjetas de proyecto con descripción, stack, estado, commits,
   último push y reparto de lenguajes.
-- **Stack de lenguajes** por bytes de código y tus **herramientas** agrupadas por área.
+- **Stack de lenguajes** por bytes de código y tus **herramientas** agrupadas por área, cada una con su logo.
 - **Mapa de contribuciones** de las últimas 52 semanas, con semanas activas, racha actual y racha más larga.
 - Inglés o español, `README.md` generado desde un solo `profile.json` y un workflow semanal
   opcional para actualizar las cifras.
@@ -172,6 +172,10 @@ El generador avisa cuando un color se lee mal. Todas las claves (en inglés):
 - **Insignia "hecho con"**: una insignia pequeña abajo a la derecha, con los colores de tu tema,
   enlaza a este generador. Se quita con `"made_with": false` en `profile.json`.
 - **Arte de otra persona**: requiere un crédito visible (`credits` en `profile.json`).
+- **Los logos de las herramientas** vienen de [simple-icons](https://github.com/simple-icons/simple-icons)
+  (CC0-1.0) y son marcas de sus dueños. Solo se descargan los que usas, una vez, en `data/icons/`.
+  Con `"toolkit_icons"` eliges el color del texto (por defecto), `"brand"` para los colores de cada
+  marca o `false` para quitarlos.
 
 Errores conocidos y cómo se resolvieron:
 [`lessons.md`](plugin/skills/github-profile/reference/lessons.md) (en inglés).

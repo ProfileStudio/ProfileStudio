@@ -52,7 +52,7 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
   level from your public activity, off by default.
 - **Selected work**: four project cards with description, stack, status, commit count, last push
   and language split.
-- **Language stack** by bytes of code, and your **toolkit** grouped by area.
+- **Language stack** by bytes of code, and your **toolkit** grouped by area, with each tool's logo.
 - **Contribution heatmap** for the last 52 weeks, with active weeks, current and longest streak.
 - English or Spanish, `README.md` generated from one `profile.json`, and an optional weekly
   refresh workflow.
@@ -166,6 +166,9 @@ The generator warns when a color is hard to read. All keys:
 - **"Made with" badge**: a small badge at the bottom right, in your theme's colors, links back to
   this generator. Remove it with `"made_with": false` in `profile.json`.
 - **Art by someone else** needs a visible credit (`credits` in `profile.json`).
+- **Toolkit logos** come from [simple-icons](https://github.com/simple-icons/simple-icons) (CC0-1.0)
+  and are trademarks of their owners. Only the ones you use are downloaded, once, into `data/icons/`.
+  `"toolkit_icons"` chooses text color (default), `"brand"` colors or `false`.
 
 Known pitfalls and how they were solved:
 [`lessons.md`](plugin/skills/github-profile/reference/lessons.md).
