@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="40" viewBox="0 0 84 40" role="img" aria-label="Email: someone@example.com"><title>Email: someone@example.com</title><style>
+.f{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace}
+.frame{fill:#fbfbf8;stroke:#d6d3c9}.bar{fill:#efede6}
+.tile{fill:#f4f2ec;stroke:#dcd8cc}
+.chip{fill:#f1efe8;stroke:#d6d3c9}
+.pill{fill:none;stroke:#0b7fa8}
+.track{fill:#e7e4dc}.trk{stroke:#e7e4dc}
+.t1{fill:#24292f}.t2{fill:#6a6f78}.ac{fill:#0b7fa8}
+.c-blue{fill:#0b7fa8}.c-cyan{fill:#3f7d1c}.c-purple{fill:#7c3aed}.c-green{fill:#9a6700}
+.sep{stroke:#dcd8cc}
+.d-prod{fill:#3f7d1c}.d-proto{fill:#9a6700}
+.k1{fill:#ff5f57}.k2{fill:#febc2e}.k3{fill:#28c840}
+.h0{fill:#e7e4dc}.h1,.h2,.h3,.h4{fill:#0b7fa8}.h1{fill-opacity:.35}.h2{fill-opacity:.6}.h3{fill-opacity:.82}
+@media (prefers-color-scheme:dark){
+.frame{fill:#0f1117;stroke:#2a2f3a}.bar{fill:#161a22}
+.tile{fill:#131722;stroke:#262c3a}
+.chip{fill:#161b26;stroke:#2a3142}
+.pill{stroke:#7dcfff}
+.track{fill:#1d2230}.trk{stroke:#1d2230}
+.t1{fill:#c0caf5}.t2{fill:#7a829e}.ac{fill:#7dcfff}
+.c-blue{fill:#7dcfff}.c-cyan{fill:#9ece6a}.c-purple{fill:#bb9af7}.c-green{fill:#e0af68}
+.sep{stroke:#262c3a}
+.d-prod{fill:#9ece6a}.d-proto{fill:#e0af68}
+.h0{fill:#1d2230}.h1,.h2,.h3,.h4{fill:#7dcfff}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="72" height="28" rx="6"/></clipPath></defs><metadata>profilestudio:link</metadata><rect x="6.5" y="6.5" width="71" height="27" rx="6" class="frame" stroke-width="1"/><path transform="translate(17.0 13.0) scale(0.583333)" d="M2 4h20v16H2zM4 8v10h16V8l-8 5zM5.2 6L12 10.2L18.8 6z" class="ac si-mail"/><text x="38" y="24.2" font-size="12" class="f t1" >Email</text></svg>

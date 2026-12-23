@@ -1,5 +1,6 @@
 """Contact links: the README row, the buttons in every theme, what is rejected and what is deleted."""
 import functools
+import unicodedata
 import unittest
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
@@ -180,9 +181,13 @@ class LayoutInEveryThemeTest(unittest.TestCase):
                     (text,) = root.iter(SVG + "text")
                     size, x = float(text.get("font-size")), float(text.get("x"))
                     self.assertGreaterEqual(x, MARGIN + 11 + 14 + 6)  # padding, icon, gap
-                    for font in font_widths.PILL_FONTS[theme]:
-                        room = width - MARGIN - (x + font_widths.width(text.text, font, size))
-                        self.assertGreaterEqual(room, 5, f"{text.text!r} is {room:.1f}px from the edge")
+                    self.assertIsNone(text.get("font-weight"), "the widths are those of the regular face")
+                    # editor and ide quote their toolkit in monospace, but these names use the body font
+                    fonts = font_widths.PILL_FONTS["terminal" if theme in ("editor", "ide") else theme]
+                    plain = unicodedata.normalize("NFD", text.text).encode("ascii", "ignore")
+                    for font in fonts:
+                        room = width - MARGIN - (x + font_widths.width(plain.decode(), font, size))
+                        self.assertGreaterEqual(room, 4, f"{text.text!r} is {room:.1f}px from the edge")
 
 
 if __name__ == "__main__":

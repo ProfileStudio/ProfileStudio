@@ -1959,9 +1959,10 @@ def link_button(link, icon):
     """One button in the window colors of the theme."""
     text = link_name(link)
     if link_text_width(text) > LINK_LABEL_WIDTH:
-        while text and link_text_width(text + "…") > LINK_LABEL_WIDTH:
+        # three dots, not "…": its width differs too much between fonts to be estimated
+        while text and link_text_width(text + "...") > LINK_LABEL_WIDTH:
             text = text[:-1]
-        text += "…"
+        text = text.rstrip() + "..."
     mono = ctx.theme in ("vim", "crt", "sql")
     pad, gap, h = 11, 7, LINK_HEIGHT
     # proportional widths are the widest of the theme's fonts, so less padding goes after the text
@@ -1977,7 +1978,7 @@ def link_button(link, icon):
         body = (f'<rect x="{M + 0.5}" y="{M + 0.5}" width="{w - 1}" height="{h - 1}" rx="{rx}" class="frame" '
                 f'stroke-width="{sw}"/>')
     body += icon_mark(icon, M + pad, M + (h - LINK_ICON_SIZE) / 2, "ac", LINK_ICON_SIZE)
-    body += t(M + pad + LINK_ICON_SIZE + gap, M + h / 2 + 4.2, text, LINK_FONT_SIZE, "t1", "600", mono=mono)
+    body += t(M + pad + LINK_ICON_SIZE + gap, M + h / 2 + 4.2, text, LINK_FONT_SIZE, "t1", mono=mono)
     return svg(w + 2 * M, h + 2 * M, link_alt(link), LINK_MARK + body, defs)
 
 
