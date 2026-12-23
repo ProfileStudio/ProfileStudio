@@ -90,6 +90,12 @@ def _scenarios():
     variant("tiles-activity", changes={"tiles": ["reviews", "issues", "discussions_answered", "merged_pr_ratio"]})
     variant("tiles-history-level", "classic", changes={
         "tiles": ["contributed_to", "contributions_all_time", "merged_pr_ratio", "reviews"], "level": True, "lang": "es"})
+    links = [{"type": "website", "url": "https://example.com"},
+             {"type": "linkedin", "url": "https://www.linkedin.com/in/example"},
+             {"type": "email", "url": "mailto:someone@example.com"},
+             {"type": "github", "url": "https://github.com/example", "label": "Code & more"}]
+    variant("links", changes={"links": links})
+    variant("links-classic-es", "classic", changes={"links": links, "lang": "es"})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

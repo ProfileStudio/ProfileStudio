@@ -23,6 +23,7 @@ from .langs import lang_segments
 from .github import fetch_data, get_token
 from .badge import build_badge
 from .registry import CARDS, option_defaults
+from .cards.links import check_links, remove_stale_links
 from .cards.signal import check_tiles
 from .readme import build_preview, build_readme
 
@@ -48,6 +49,7 @@ def main():
     if ctx.theme not in THEMES:
         sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
     check_tiles(cfg["tiles"])
+    check_links(cfg["links"])  # before anything is requested
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
     if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors
@@ -80,6 +82,7 @@ def main():
     for name, content in files.items():
         (ctx.assets / name).write_text(content, encoding="utf-8")
         print(f"  assets/{name}  ({len(content) // 1024 or 1} KB)")
+    remove_stale_links(files)
     if cfg["readme"]:
         build_readme(cfg)
         print("  README.md")

@@ -46,6 +46,8 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
 
 - **Header**: name, role, bio and tags, plus an animated GIF, a still image, a neofetch-style
   panel or nothing on the right.
+- **Contact links**: a row of buttons under the header (website, blog, email, RSS, LinkedIn,
+  GitHub, Mastodon, YouTube and more), each one its own link.
 - **Profile signal**: four live stats of your choice (repos, contributions, pull requests, stars,
   followers, projects in production, reviews, issues, accepted discussion answers, share of pull
   requests merged, other people's repos you contributed to, all-time contributions) and an optional
@@ -165,6 +167,9 @@ The generator warns when a color is hard to read. All keys:
   cards show at once; if one does not, reload with Ctrl+F5.
 - **"Made with" badge**: a small badge at the bottom right, in your theme's colors, links back to
   this generator. Remove it with `"made_with": false` in `profile.json`.
+- **Links** go in `links` in `profile.json`, `https://` or `mailto:` only. An email address written
+  there is public. Brand logos come from simple-icons; LinkedIn, whose logo it removed, gets a
+  generic briefcase.
 - **Art by someone else** needs a visible credit (`credits` in `profile.json`).
 - **Toolkit logos** come from [simple-icons](https://github.com/simple-icons/simple-icons) (CC0-1.0)
   and are trademarks of their owners. Only the ones you use are downloaded, once, into `data/icons/`.
