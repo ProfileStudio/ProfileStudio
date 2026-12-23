@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="26" viewBox="0 0 200 26" role="img" aria-label="Made with ProfileStudio"><title>Made with ProfileStudio</title><style>
+.f{font-family:Tahoma,"MS Sans Serif","Microsoft Sans Serif","Segoe UI",Geneva,Verdana,sans-serif}
+.m{font-family:"Lucida Console","Courier New",Consolas,monospace}
+.frame{fill:#c0c0c0;stroke:none}
+.tile{fill:#ffffff;stroke:none}.chip{fill:#c0c0c0;stroke:none}.pill{fill:#c0c0c0;stroke:none}
+.track{fill:#ffffff}.trk{stroke:#ffffff}
+.t1{fill:#000000}.t2{fill:#404040}.ac{fill:#000080}
+.c-blue{fill:#000080}.c-cyan{fill:#008080}.c-purple{fill:#800080}.c-green{fill:#008000}
+.sep{stroke:#808080}.d-prod{fill:#008000}.d-proto{fill:#808000}
+.hi{fill:#ffffff}.sh{fill:#808080}.dk{fill:#000000}.tbt{fill:#ffffff}
+.tb1{stop-color:#000080}.tb2{stop-color:#1084d0}
+.h0{fill:#ffffff}.h1{fill:#a6caf0}.h2{fill:#5f9bd6}.h3{fill:#1f5fbf}.h4{fill:#000080}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="188" height="14" rx="0"/></clipPath></defs><rect x="6.5" y="6.5" width="187" height="13" rx="0" class="frame" stroke-width="1"/><rect x="19" y="10" width="12" height="8" rx="0" class="tile" stroke-width="1"/><rect x="15" y="14" width="12" height="8" rx="0" class="ac"/><text x="36" y="17" font-size="11" class="f t2" >made with</text><text x="96.45" y="17" font-size="11" class="f t1" font-weight="700" >ProfileStudio</text></svg>

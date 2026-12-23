@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="269" viewBox="0 0 840 269" role="img" aria-label="Nova Testfield: Junior developer · Sample Labs"><title>Nova Testfield: Junior developer · Sample Labs</title><style>
+.f{font-family:Inter,"Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:"JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+.frame{fill:#ffffff;stroke:#dfe1e5}.bar{fill:#f7f8fa}.strip{fill:#f7f8fa}.icon{fill:none;stroke:#818594}
+.tile{fill:#f7f8fa;stroke:#ebecf0}.chip{fill:#f2f3f5;stroke:#e1e3e8}.pill{fill:none;stroke:#3574f0}
+.track{fill:#ebecf0}.trk{stroke:#ebecf0}
+.t1{fill:#1e1f22}.t2{fill:#6c707e}.ac{fill:#3574f0}.mt{fill:#ffffff}
+.kw{fill:#0033b3}.fn{fill:#00627a}.cm{fill:#8c8c8c;font-style:italic}.str{fill:#067d17}.ty{fill:#871094}.ln{fill:#aeb3c2}
+.c-blue{fill:#0033b3}.c-cyan{fill:#00627a}.c-purple{fill:#871094}.c-green{fill:#067d17}
+.sep{stroke:#ebecf0}.d-prod{fill:#208a3c}.d-proto{fill:#c27d04}
+.k1{fill:#e55765}.k2{fill:#e2a53a}.k3{fill:#5fb865}
+.h0{fill:#ebecf0}.h1,.h2,.h3,.h4{fill:#3574f0}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#1e1f22;stroke:#393b40}.bar{fill:#2b2d30}.strip{fill:#2b2d30}.icon{stroke:#868a91}
+.tile{fill:#2b2d30;stroke:#393b40}.chip{fill:#2b2d30;stroke:#43454a}.pill{stroke:#548af7}
+.track{fill:#393b40}.trk{stroke:#393b40}
+.t1{fill:#bcbec4}.t2{fill:#7a7e85}.ac{fill:#548af7}.mt{fill:#1e1f22}
+.kw{fill:#cf8e6d}.fn{fill:#56a8f5}.cm{fill:#7a7e85}.str{fill:#6aab73}.ty{fill:#c77dbb}.ln{fill:#4b5059}
+.c-blue{fill:#56a8f5}.c-cyan{fill:#2aacb8}.c-purple{fill:#c77dbb}.c-green{fill:#6aab73}
+.sep{stroke:#393b40}.d-prod{fill:#5fb865}.d-proto{fill:#e2a53a}
+.h0{fill:#2b2d30}.h1,.h2,.h3,.h4{fill:#548af7}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="828" height="257" rx="8"/></clipPath></defs><rect x="6.5" y="6.5" width="827" height="256" rx="8" class="frame" stroke-width="1"/><g clip-path="url(#fc)"><rect x="6" y="6" width="828" height="28" class="bar"/></g><line x1="6" y1="34.5" x2="834" y2="34.5" class="sep" stroke-width="1"/><rect x="18" y="12" width="16" height="16" rx="4" class="ac"/><text x="26" y="23.5" font-size="8" class="f mt" font-weight="700" text-anchor="middle" >F</text><text x="42" y="24" font-size="12" class="f t1" font-weight="600" >fixture-small-user</text><text x="179.6" y="24" font-size="11.5" class="f t2" >⎇ main</text><path d="M682 15l8 5-8 5z" class="d-prod"/><text x="816" y="24" font-size="11" class="f t2" text-anchor="middle" >✕</text><text x="780" y="24" font-size="11" class="f t2" text-anchor="middle" >▢</text><text x="744" y="24" font-size="11" class="f t2" text-anchor="middle" >—</text><g clip-path="url(#fc)"><rect x="6" y="35" width="26" height="228" class="strip"/></g><line x1="32.5" y1="35" x2="32.5" y2="263" class="sep" stroke-width="1"/><rect x="13" y="46" width="12" height="12" rx="3" class="icon" stroke-width="1.3"/><rect x="13" y="72" width="12" height="12" rx="3" class="icon" stroke-width="1.3"/><rect x="13" y="98" width="12" height="12" rx="3" class="icon" stroke-width="1.3"/><text x="46" y="62" font-size="13" class="m cm" >/** whoami */</text><text x="46" y="108" font-size="36" class="m fn" font-weight="700" >Nova Testfield</text><text x="46" y="134" font-size="14" class="m str" >&quot;Junior developer · Sample Labs&quot;</text><text x="46" y="162" font-size="13" class="f t2" >I build small command line tools and note apps. Learning Go, shipping Python, and writing down what</text><text x="46" y="181" font-size="13" class="f t2" >breaks along the way.</text><rect x="46.0" y="197" width="63.2" height="28" rx="4" class="pill" stroke-width="1"/><text x="77.6" y="215.2" font-size="12.5" class="f ac" font-weight="600" text-anchor="middle" >Python</text><rect x="117.2" y="197" width="37.1" height="28" rx="4" class="pill" stroke-width="1"/><text x="135.7" y="215.2" font-size="12.5" class="f ac" font-weight="600" text-anchor="middle" >Go</text><rect x="162.2" y="197" width="95.8" height="28" rx="4" class="pill" stroke-width="1"/><text x="210.2" y="215.2" font-size="12.5" class="f ac" font-weight="600" text-anchor="middle" >Open source</text><rect x="266.1" y="197" width="76.2" height="28" rx="4" class="pill" stroke-width="1"/><text x="304.2" y="215.2" font-size="12.5" class="f ac" font-weight="600" text-anchor="middle" >Learning</text></svg>

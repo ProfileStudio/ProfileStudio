@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="265" viewBox="0 0 420 265" role="img" aria-label="Pebble (fixture-small-user/pebble-cli): Renames batches of files by rules you can preview first. Stack: Go, Cobra."><title>Pebble (fixture-small-user/pebble-cli): Renames batches of files by rules you can preview first. Stack: Go, Cobra.</title><style>
+.f{font-family:Inter,"Segoe UI",-apple-system,BlinkMacSystemFont,"Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:"JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+.frame{fill:#ffffff;stroke:#dfe1e5}.bar{fill:#f7f8fa}.strip{fill:#f7f8fa}.icon{fill:none;stroke:#818594}
+.tile{fill:#f7f8fa;stroke:#ebecf0}.chip{fill:#f2f3f5;stroke:#e1e3e8}.pill{fill:none;stroke:#3574f0}
+.track{fill:#ebecf0}.trk{stroke:#ebecf0}
+.t1{fill:#1e1f22}.t2{fill:#6c707e}.ac{fill:#3574f0}.mt{fill:#ffffff}
+.kw{fill:#0033b3}.fn{fill:#00627a}.cm{fill:#8c8c8c;font-style:italic}.str{fill:#067d17}.ty{fill:#871094}.ln{fill:#aeb3c2}
+.c-blue{fill:#0033b3}.c-cyan{fill:#00627a}.c-purple{fill:#871094}.c-green{fill:#067d17}
+.sep{stroke:#ebecf0}.d-prod{fill:#208a3c}.d-proto{fill:#c27d04}
+.k1{fill:#e55765}.k2{fill:#e2a53a}.k3{fill:#5fb865}
+.h0{fill:#ebecf0}.h1,.h2,.h3,.h4{fill:#3574f0}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#1e1f22;stroke:#393b40}.bar{fill:#2b2d30}.strip{fill:#2b2d30}.icon{stroke:#868a91}
+.tile{fill:#2b2d30;stroke:#393b40}.chip{fill:#2b2d30;stroke:#43454a}.pill{stroke:#548af7}
+.track{fill:#393b40}.trk{stroke:#393b40}
+.t1{fill:#bcbec4}.t2{fill:#7a7e85}.ac{fill:#548af7}.mt{fill:#1e1f22}
+.kw{fill:#cf8e6d}.fn{fill:#56a8f5}.cm{fill:#7a7e85}.str{fill:#6aab73}.ty{fill:#c77dbb}.ln{fill:#4b5059}
+.c-blue{fill:#56a8f5}.c-cyan{fill:#2aacb8}.c-purple{fill:#c77dbb}.c-green{fill:#6aab73}
+.sep{stroke:#393b40}.d-prod{fill:#5fb865}.d-proto{fill:#e2a53a}
+.h0{fill:#2b2d30}.h1,.h2,.h3,.h4{fill:#548af7}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="408" height="253" rx="8"/></clipPath></defs><rect x="6.5" y="6.5" width="407" height="252" rx="8" class="frame" stroke-width="1"/><g clip-path="url(#fc)"><rect x="6" y="6" width="408" height="28" class="bar"/></g><line x1="6" y1="34.5" x2="414" y2="34.5" class="sep" stroke-width="1"/><rect x="18" y="12" width="16" height="16" rx="4" class="ac"/><text x="26" y="23.5" font-size="8" class="f mt" font-weight="700" text-anchor="middle" >P</text><text x="42" y="24" font-size="12" class="f t1" font-weight="600" >pebble-cli</text><text x="122.0" y="24" font-size="11.5" class="f t2" >⎇ main</text><path d="M262 15l8 5-8 5z" class="d-prod"/><text x="396" y="24" font-size="11" class="f t2" text-anchor="middle" >✕</text><text x="360" y="24" font-size="11" class="f t2" text-anchor="middle" >▢</text><text x="324" y="24" font-size="11" class="f t2" text-anchor="middle" >—</text><text x="28" y="62" font-size="10.5" class="f ac" font-weight="700" letter-spacing="1.2">CLI PROTOTYPE</text><text x="28" y="90" font-size="19" class="m fn" font-weight="700" >Pebble</text><text x="28" y="109" font-size="11.5" class="m t2" >fixture-small-user/pebble-cli</text><circle cx="370" cy="76" r="20" fill="none" stroke-width="6" class="trk"/><circle cx="370" cy="76" r="20" fill="none" stroke="#00ADD8" stroke-width="6" stroke-linecap="round" stroke-dasharray="116.0 125.7" transform="rotate(-90 370 76)"/><text x="370" y="79.8" font-size="10.5" class="f t1" font-weight="700" text-anchor="middle" >92%</text><text x="28" y="138" font-size="13" class="f t1" >Renames batches of files by rules you can preview</text><text x="28" y="157" font-size="13" class="f t1" >first.</text><rect x="28.0" y="173" width="44.5" height="24" rx="4" class="chip" stroke-width="1"/><text x="50.3" y="189.2" font-size="12" class="m str" text-anchor="middle" >&quot;Go&quot;</text><rect x="78.5" y="173" width="63.3" height="24" rx="4" class="chip" stroke-width="1"/><text x="110.2" y="189.2" font-size="12" class="m str" text-anchor="middle" >&quot;Cobra&quot;</text><line x1="28" y1="213" x2="392" y2="213" class="sep" stroke-width="1"/><circle cx="32" cy="233" r="4" class="d-proto"/><text x="44" y="237" font-size="12" class="f t1" >Prototype</text><text x="392" y="237" font-size="11.5" class="f t2" text-anchor="end" >9 commits · Dec 30</text><g clip-path="url(#fc)"><rect x="6.00" y="254" width="377.12" height="5" fill="#00ADD8"/><rect x="382.62" y="254" width="31.88" height="5" fill="#89e051"/></g></svg>

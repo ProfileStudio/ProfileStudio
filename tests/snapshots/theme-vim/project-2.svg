@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="265" viewBox="0 0 420 265" role="img" aria-label="Pebble (fixture-small-user/pebble-cli): Renames batches of files by rules you can preview first. Stack: Go, Cobra."><title>Pebble (fixture-small-user/pebble-cli): Renames batches of files by rules you can preview first. Stack: Go, Cobra.</title><style>
+.f{font-family:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace}
+.m{font-family:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace}
+.frame{fill:#fafaf7;stroke:#d5d5cc}.bar{fill:#e9e9e2}
+.tile{fill:#f2f2ec;stroke:#dcdcd2}.chip{fill:#f0f0e9;stroke:#d5d5cc}.pill{fill:none;stroke:#3f7d1c}
+.track{fill:#e4e4dc}.trk{stroke:#e4e4dc}
+.t1{fill:#2b2b28}.t2{fill:#73736b}.ac{fill:#3f7d1c}.mt{fill:#fafaf7}.ln{fill:#acaca2}
+.c-blue{fill:#2f6fa8}.c-cyan{fill:#2c7f6e}.c-purple{fill:#8a4fae}.c-green{fill:#8a6a12}
+.sep{stroke:#dcdcd2}.d-prod{fill:#4e8a1e}.d-proto{fill:#a86f00}
+.k1{fill:#c8493f}.k2{fill:#c99a2e}.k3{fill:#5d9a3a}
+.h0{fill:#e4e4dc}.h1,.h2,.h3,.h4{fill:#3f7d1c}.h1{fill-opacity:.35}.h2{fill-opacity:.6}.h3{fill-opacity:.82}
+@media (prefers-color-scheme:dark){
+.frame{fill:#17171b;stroke:#2d2d34}.bar{fill:#25252c}
+.tile{fill:#1d1d22;stroke:#2d2d34}.chip{fill:#202026;stroke:#33333b}.pill{stroke:#9ece6a}
+.track{fill:#2a2a31}.trk{stroke:#2a2a31}
+.t1{fill:#d8d8d0}.t2{fill:#8a8a82}.ac{fill:#9ece6a}.mt{fill:#17171b}.ln{fill:#4c4c55}
+.c-blue{fill:#7fb4e6}.c-cyan{fill:#6fd0bb}.c-purple{fill:#c99ce6}.c-green{fill:#e3c16f}
+.sep{stroke:#2d2d34}.d-prod{fill:#a3d977}.d-proto{fill:#e3b25a}
+.h0{fill:#2a2a31}.h1,.h2,.h3,.h4{fill:#9ece6a}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="408" height="253" rx="6"/></clipPath></defs><rect x="6.5" y="6.5" width="407" height="252" rx="6" class="frame" stroke-width="1"/><g clip-path="url(#fc)"><rect x="6" y="6" width="408" height="28" class="bar"/></g><line x1="6" y1="34.5" x2="414" y2="34.5" class="sep" stroke-width="1"/><g clip-path="url(#fc)"><rect x="6" y="6" width="74" height="28" class="ac"/></g><text x="43" y="24" font-size="11" class="m mt" font-weight="700" text-anchor="middle" >NORMAL</text><text x="92" y="24" font-size="11.5" class="m t1" font-weight="600" >pebble-cli/README.md</text><text x="402" y="24" font-size="11" class="m t2" text-anchor="end" >utf-8 · unix</text><text x="28" y="62" font-size="10.5" class="f ac" font-weight="700" letter-spacing="1.2">CLI PROTOTYPE</text><text x="28" y="90" font-size="19" class="m t1" font-weight="700" >Pebble</text><text x="28" y="109" font-size="11.5" class="m t2" >fixture-small-user/pebble-cli</text><circle cx="370" cy="76" r="20" fill="none" stroke-width="6" class="trk"/><circle cx="370" cy="76" r="20" fill="none" stroke="#00ADD8" stroke-width="6" stroke-linecap="butt" stroke-dasharray="116.0 125.7" transform="rotate(-90 370 76)"/><text x="370" y="79.8" font-size="10.5" class="f t1" font-weight="700" text-anchor="middle" >92%</text><text x="28" y="138" font-size="13" class="f t1" >Renames batches of files by rules you can</text><text x="28" y="157" font-size="13" class="f t1" >preview first.</text><rect x="28.0" y="173" width="32.1" height="24" rx="2" class="chip" stroke-width="1"/><text x="44.1" y="189.2" font-size="12" class="m t1" text-anchor="middle" >Go</text><rect x="66.1" y="173" width="53.3" height="24" rx="2" class="chip" stroke-width="1"/><text x="92.8" y="189.2" font-size="12" class="m t1" text-anchor="middle" >Cobra</text><line x1="28" y1="213" x2="392" y2="213" class="sep" stroke-width="1"/><circle cx="32" cy="233" r="4" class="d-proto"/><text x="44" y="237" font-size="12" class="f t1" >Prototype</text><text x="392" y="237" font-size="11.5" class="f t2" text-anchor="end" >9 commits · Dec 30</text><g clip-path="url(#fc)"><rect x="6.00" y="254" width="377.12" height="5" fill="#00ADD8"/><rect x="382.62" y="254" width="31.88" height="5" fill="#89e051"/></g></svg>
