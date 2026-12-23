@@ -1,6 +1,9 @@
 """Toolkit: groups of tools as chips."""
+import sys
+
 from ..card import Card, image
 from ..drawing import IX, M, PX, W, draw_chips, layout_chips, svg, t
+from ..icons import brand_style, load_icons
 from ..state import ctx
 from ..styles import codey, mono
 from ..window import shell, titles, window_title
@@ -8,12 +11,16 @@ from ..window import shell, titles, window_title
 
 def build_toolkit(cfg):
     groups = cfg["toolkit"]
+    mode = cfg["toolkit_icons"]
+    if not (isinstance(mode, bool) or mode == "brand"):
+        sys.exit(f'toolkit_icons: {mode!r} is not true, false or "brand".')
+    icons = load_icons([item for g in groups for item in g["items"]]) if mode else {}
     label_w, x0, right = 128, IX, W - IX
     top = PX
     y = top + 84
     rows = []
     for g in groups:
-        chips, n = layout_chips(g["items"], x0 + label_w, right, quoted=codey())
+        chips, n = layout_chips(g["items"], x0 + label_w, right, quoted=codey(), icons=icons)
         block_h = n * 30 - 6
         rows.append((g["label"], chips, y, block_h))
         y += block_h + 18
@@ -29,6 +36,8 @@ def build_toolkit(cfg):
         if i < len(rows) - 1:
             sy = ytop + block_h + 9
             body += f'<line x1="{x0}" y1="{sy}" x2="{right}" y2="{sy}" class="sep" stroke-width="1" stroke-opacity="0.7"/>'
+    if mode == "brand":
+        defs += brand_style(icons.values())
     title = f"{ctx.text['tool_title']}: " + "; ".join(f"{g['label']}: {', '.join(g['items'])}" for g in groups)
     return {"toolkit.svg": svg(W, h, title, body, defs)}
 
@@ -49,6 +58,11 @@ TOOLKIT_CARD = Card(
             "items": {"type": "object", "required": ["label", "items"],
                       "properties": {"label": {"type": "string"},
                                      "items": {"type": "array", "items": {"type": "string"}}}},
+        },
+        "toolkit_icons": {
+            "type": ["boolean", "string"], "enum": [True, False, "brand"], "default": True,
+            "description": 'Logo before each tool: true in the color of the text, "brand" in the '
+                           "brand color, false for text only.",
         },
     },
 )

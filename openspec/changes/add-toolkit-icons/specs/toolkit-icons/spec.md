@@ -23,3 +23,17 @@ Icons MUST come from one pinned simple-icons release and be stored in the profil
 #### Scenario: Offline rerun
 - **WHEN** all icons are cached and there is no network for icon downloads
 - **THEN** the toolkit card is generated with the same icons
+
+### Requirement: Readable brand colors
+With `toolkit_icons` set to `brand`, a logo MUST use its brand color only where it reaches 3:1 against the pill, and the label color otherwise.
+
+#### Scenario: Black logo on a dark page
+- **WHEN** the brand color is black and the page is dark
+- **THEN** the logo has the label color
+
+### Requirement: Safe downloads
+Icon requests SHALL NOT carry the GitHub token, and only a validated path and color from the download or the cache SHALL reach a card.
+
+#### Scenario: Tampered icon
+- **WHEN** a cached or downloaded icon holds anything but path data
+- **THEN** it is not drawn

@@ -3,6 +3,7 @@ import datetime as dt
 import html
 import math
 
+from .icons import ICON_GAP, ICON_SIZE, icon_mark
 from .state import ctx
 from .strings import STRINGS
 from .styles import codey, retro, style, term
@@ -108,15 +109,23 @@ def bevel(x, y, w, h, raised=True):
             + r(x, y + h - 1, w, 1, "hi") + r(x + w - 1, y, 1, h, "hi"))
 
 
-def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False):
-    """quoted: the editor theme shows stack items as "strings", two characters wider."""
+def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False, icons=None):
+    """quoted: the editor theme shows stack items as "strings", two characters wider.
+
+    icons: {label: Icon} for the chips that show a logo before the label.
+    """
     x, row, out = x0, 0, []
     for label in labels:
-        w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
+        icon = (icons or {}).get(label)
+        if icon:  # the quoted text is monospace
+            text = f'"{label}"' if quoted else label
+            w = text_width(text, size, mono=quoted) * 0.95 + 2 * pad + ICON_SIZE + ICON_GAP
+        else:
+            w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
         if x + w > max_x and x > x0:
             row += 1
             x = x0
-        out.append((label, x, row, w))
+        out.append((label, x, row, w, icon, pad))
         x += w + gap
     return out, row + 1
 
@@ -125,7 +134,7 @@ def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
     parts = []
     rx = {"terminal": 4, "editor": 3, "classic": 0, "win11": 4, "macos": h / 2, "ide": 4, "vim": 2,
           "notebook": 3, "handheld": 0, "crt": 0, "browser": 6, "sql": 0, "git": 4}[ctx.theme]
-    for label, x, row, w in items:
+    for label, x, row, w, icon, pad in items:
         y = y0 + row * (h + row_gap)
         text, cls_text = label, tcls
         if ctx.theme == "classic":  # raised buttons
@@ -135,8 +144,12 @@ def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
             parts.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{rx}" class="{"pill" if pill else "chip"}" stroke-width="1"/>')
             if codey() and not pill:
                 text, cls_text = f'"{label}"', "str"
-        parts.append(t(f"{x + w / 2:.1f}", y + h / 2 + 4.2, text, size, cls_text,
-                       "600" if pill else None, anchor="middle", mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
+        tx, anchor = x + w / 2, "middle"
+        if icon:  # the text starts after the logo, so what the estimate misses stays on the right
+            parts.append(icon_mark(icon, x + pad, y + (h - ICON_SIZE) / 2, cls_text))
+            tx, anchor = x + pad + ICON_SIZE + ICON_GAP, None
+        parts.append(t(f"{tx:.1f}", y + h / 2 + 4.2, text, size, cls_text,
+                       "600" if pill else None, anchor=anchor, mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
     return "".join(parts)
 
 

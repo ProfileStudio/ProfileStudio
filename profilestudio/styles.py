@@ -144,21 +144,34 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def css_fill(css, cls):
+    """The fill that css gives to a class, or None."""
+    found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])fill:([^;}]+)", css)
+    return found[-1].strip() if found else None
+
+
+def palettes():
+    """The CSS of each palette the run draws: (light or the only one, dark or "")."""
+    css = re.sub(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", r"\1", style(), flags=re.S)
+    return DARK_BLOCK.sub("", css), "".join(DARK_BLOCK.findall(css))
+
+
+def fills(cls):
+    """{"light" and "dark", or "" when there is one palette: the fill of cls in it}."""
+    light, dark = palettes()
+    if not dark:
+        return {"": css_fill(light, cls)}
+    return {"light": css_fill(light, cls), "dark": css_fill(dark, cls) or css_fill(light, cls)}
+
+
 def palette_report():
     """Contrast of text and accent against the card background, per mode. Warnings only."""
-    css = re.sub(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", r"\1", style(), flags=re.S)
-    dark_part = "".join(DARK_BLOCK.findall(css))
-    light_part = DARK_BLOCK.sub("", css)
-
-    def value(part, cls):
-        found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])fill:([^;}]+)", part)
-        return found[-1].strip() if found else None
-
+    light_part, dark_part = palettes()
     warnings = []
     for mode, top, base in (("light", light_part, light_part), ("dark", dark_part, light_part)):
         if ctx.scheme != "auto" and mode != ctx.scheme:
             continue
-        get = lambda cls: value(top, cls) or value(base, cls)
+        get = lambda cls: css_fill(top, cls) or css_fill(base, cls)
         bg = get(".frame")
         for cls, name, need in ((".t1", "text", 4.5), (".t2", "muted text", 3.0), (".ac", "accent", 3.0)):
             fg = get(cls)

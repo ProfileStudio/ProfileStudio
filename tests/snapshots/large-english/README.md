@@ -15,7 +15,7 @@
 
 <img src="assets/languages.svg?v=49690ea7" width="100%" alt="Language stack">
 
-<img src="assets/toolkit.svg?v=a646dc6c" width="100%" alt="Backend: Django, FastAPI, Node.js, Go, Axum, gRPC, GraphQL, Celery, RabbitMQ, Kafka; Frontend: React, Next.js, Svelte, Tailwind CSS, Vite; Datos: PostgreSQL, Redis, ClickHouse, SQLite, DuckDB; Infraestructura: Docker, Kubernetes, Terraform, GitHub Actions, Prometheus, Grafana, OpenTelemetry; Móvil: Kotlin, Jetpack Compose, Flutter; Calidad: Pytest, Playwright, k6">
+<img src="assets/toolkit.svg?v=3347674a" width="100%" alt="Backend: Django, FastAPI, Node.js, Go, Axum, gRPC, GraphQL, Celery, RabbitMQ, Kafka; Frontend: React, Next.js, Svelte, Tailwind CSS, Vite; Datos: PostgreSQL, Redis, ClickHouse, SQLite, DuckDB; Infraestructura: Docker, Kubernetes, Terraform, GitHub Actions, Prometheus, Grafana, OpenTelemetry; Móvil: Kotlin, Jetpack Compose, Flutter; Calidad: Pytest, Playwright, k6">
 
 ## Consistency
 

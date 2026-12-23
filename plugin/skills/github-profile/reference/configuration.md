@@ -112,6 +112,19 @@ Commits, last push date and the language bar are fetched live.
 |---|---|
 | `languages_ignore` | Languages left out of the stack card, e.g. `["HTML", "CSS"]`. The card says which. |
 | `toolkit` | List of `{ "label": "Backend", "items": ["Django", "FastAPI"] }` groups, 4 to 6 groups. |
+| `toolkit_icons` | Logo before each tool. `true` (default): in the color of the text. `"brand"`: in the brand color. `false`: text only. |
+
+**Logos** come from [simple-icons](https://github.com/simple-icons/simple-icons) 16.41.0 (CC0-1.0).
+They are trademarks of their owners: showing one does not imply endorsement.
+
+- The first run downloads only the logos your toolkit uses (from jsDelivr, without your token) and
+  saves them in `data/icons/`. Commit that folder: later runs need no network for them.
+- Write the usual name (`Node.js`, `C++`, `PostgreSQL`, `K8s`, `ASP.NET Core`). A tool without a logo
+  stays as text, as do the ones whose brand had it removed (VS Code, C#, AWS, Azure, Playwright...).
+- A download that fails leaves the text for that run and is tried again on the next one.
+- `"brand"` uses the brand color only where it can be read (3:1 against the pill); elsewhere the logo
+  takes the text color, so black logos turn light on dark pages. `handheld` and `crt` are one-color
+  screens and ignore it.
 
 ## README
 
