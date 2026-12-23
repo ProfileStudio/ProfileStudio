@@ -1867,6 +1867,17 @@ def milestone(v):
     return v
 
 
+def keep_date(name, content):
+    """content, or the stored card when only the date differs: "Updated" is the day the card last
+    changed, so a run that finds the same numbers leaves the repository as it is."""
+    path = ctx.assets / name
+    if not path.is_file():
+        return content
+    stored = path.read_text(encoding="utf-8")
+    date = re.compile(re.escape(esc(ctx.text["updated"])) + " [^<]*")
+    return stored if date.sub("", stored) == date.sub("", content) else content
+
+
 def build_signal(cfg, metrics):
     metrics = dict(metrics, production=sum(1 for p in cfg["projects"] if p["kind"] == "prod"))
     tiles = [(ctx.text[f"tile_{k}"], *tile_value(k, metrics[k]), TILE_COLORS[i]) for i, k in enumerate(cfg["tiles"])]
@@ -1895,7 +1906,7 @@ def build_signal(cfg, metrics):
         level = ctx.text["level"].format(n=metrics["level"])
         body += t(IX, top + ph - 10, level, 12, "ac", "700", mono=mono())
         title += f", {level}"
-    return {"profile-signal.svg": svg(W, h, title, body, defs)}
+    return {"profile-signal.svg": keep_date("profile-signal.svg", svg(W, h, title, body, defs))}
 
 
 def signal_readme(cfg):

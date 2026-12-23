@@ -64,7 +64,7 @@ Collected while building the first profile with this generator. Each one cost a 
 - Commits count toward contributions only if the author email is verified on the account and the
   commits are on the default branch. If a busy repo shows zero contributions, check the email.
 - In GitHub Actions, the default `GITHUB_TOKEN` sees only public activity, so a scheduled run
-  would overwrite the cards with lower numbers. The workflow template skips itself unless a
+  would overwrite the cards with lower numbers. The refresh workflows skip themselves unless a
   `PROFILE_TOKEN` secret exists.
 - Pick the four signal tiles that reflect real strengths (`SKILL.md`, "Choosing the tiles"). The progress bars are decorative, scaled to the next round milestone
   (10, 25, 50, 100…); say so if asked.

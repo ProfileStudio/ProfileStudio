@@ -1,0 +1,23 @@
+name: Refresh profile cards
+
+# Regenerates the cards with ProfileStudio and commits only when they changed. It needs a
+# PROFILE_TOKEN secret: a read-only personal token. Without it the run is skipped with a warning.
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write          # to push the refreshed cards
+
+concurrency:
+  group: refresh-profile-cards
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ProfileStudio/ProfileStudio@v2
+        with:
+          token: ${{ secrets.PROFILE_TOKEN }}

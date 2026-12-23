@@ -3,6 +3,8 @@ name: Refresh profile cards
 # Runs only when the repository has a PROFILE_TOKEN secret (a read-only personal token).
 # Without it GitHub returns public activity only and the numbers would drop, so the job
 # skips itself; refresh by hand instead: python3 scripts/generate.py
+# It commits only when the cards change: scripts/generate.py keeps the "Updated" date of the signal
+# card while its numbers stay the same, so keep that file up to date.
 on:
   schedule:
     - cron: "0 6 * * 1"   # Mondays, 06:00 UTC

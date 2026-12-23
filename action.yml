@@ -1,0 +1,54 @@
+name: ProfileStudio refresh
+description: Regenerates the SVG cards and README of a GitHub profile, and commits only when they changed.
+author: ProfileStudio
+branding:
+  icon: refresh-cw
+  color: blue
+
+inputs:
+  token:
+    description: >-
+      Read-only personal token used to read the profile data, for example a PROFILE_TOKEN secret.
+      Empty, the run is skipped with a warning. It is never used to push.
+    required: true
+  path:
+    description: Folder of the profile repository that holds data/profile.json.
+    default: "."
+  commit:
+    description: "true commits and pushes the changes; false only generates them."
+    default: "true"
+  commit-message:
+    description: Message of the commit.
+    default: "chore: refresh profile cards"
+
+outputs:
+  changed:
+    description: "true when the generated files differ from the repository."
+    value: ${{ steps.refresh.outputs.changed }}
+  skipped:
+    description: "true when there was no usable token and nothing was generated."
+    value: ${{ steps.refresh.outputs.skipped }}
+  commit:
+    description: SHA of the pushed commit, empty without one.
+    value: ${{ steps.refresh.outputs.commit }}
+
+runs:
+  using: composite
+  steps:
+    - id: python
+      # A full commit SHA cannot be moved, unlike a tag.
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.12"
+    # Inputs travel as environment variables: none is pasted into the shell code.
+    - id: refresh
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        REFRESH_SCRIPT: ${{ github.action_path }}/action/refresh.py
+        REFRESH_TOKEN: ${{ inputs.token }}
+        REFRESH_WORKFLOW_TOKEN: ${{ github.token }}
+        REFRESH_PATH: ${{ inputs.path }}
+        REFRESH_COMMIT: ${{ inputs.commit }}
+        REFRESH_MESSAGE: ${{ inputs.commit-message }}
+      run: '"$PYTHON" "$REFRESH_SCRIPT"'

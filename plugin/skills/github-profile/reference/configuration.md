@@ -25,6 +25,17 @@ without a UTF-8 BOM.
 | `tiles` | up to four of the metrics below | `repos`, `contributions`, `prs`, `production` |
 | `level` | `true` adds an overall level (1 to 10) to the profile signal card | `false` |
 
+## Weekly refresh and "Updated"
+
+The "Updated" date of the profile signal card is the day the card last changed: a run that finds the
+same numbers keeps it, so it leaves nothing to commit. The contribution heatmap moves every day, so a
+later week usually has changes even without new contributions.
+
+The refresh workflow (`templates/refresh-action.yml`, or `templates/update-profile.yml` until the
+`v2` tag exists) reads the data with the `PROFILE_TOKEN` secret, a read-only personal token: see
+"Weekly refresh" in the README. The Action's inputs are `token`, `path`, `commit` and
+`commit-message`; its outputs `changed`, `skipped` and `commit`.
+
 ## Tile metrics
 
 "Token" numbers depend on what the token of the run can read, so a local run and the weekly workflow
