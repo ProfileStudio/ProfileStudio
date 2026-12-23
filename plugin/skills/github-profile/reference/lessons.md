@@ -66,8 +66,7 @@ Collected while building the first profile with this generator. Each one cost a 
 - In GitHub Actions, the default `GITHUB_TOKEN` sees only public activity, so a scheduled run
   would overwrite the cards with lower numbers. The workflow template skips itself unless a
   `PROFILE_TOKEN` secret exists.
-- Pick the four signal tiles that reflect real strengths (`repos`, `contributions`, `prs`, `stars`,
-  `followers`, `production`). The progress bars are decorative, scaled to the next round milestone
+- Pick the four signal tiles that reflect real strengths (`SKILL.md`, "Choosing the tiles"). The progress bars are decorative, scaled to the next round milestone
   (10, 25, 50, 100…); say so if asked.
 - Languages are weighted by bytes. Big HTML or CSS files can dominate; `languages_ignore` drops
   them and the card subtitle states which ones were excluded.

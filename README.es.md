@@ -48,7 +48,10 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
 - **Cabecera**: nombre, rol, bio y etiquetas, y a la derecha un GIF animado, una imagen fija, un
   panel estilo neofetch o nada.
 - **Señal de perfil**: cuatro estadísticas en vivo a elección (repos, contribuciones, pull
-  requests, estrellas, seguidores, proyectos en producción).
+  requests, estrellas, seguidores, proyectos en producción, revisiones, issues, respuestas
+  aceptadas en discusiones, porcentaje de pull requests fusionados, repos ajenos en los que has
+  contribuido y contribuciones históricas) y un nivel opcional según tu actividad pública,
+  apagado por defecto.
 - **Trabajo seleccionado**: cuatro tarjetas de proyecto con descripción, stack, estado, commits,
   último push y reparto de lenguajes.
 - **Stack de lenguajes** por bytes de código y tus **herramientas** agrupadas por área.

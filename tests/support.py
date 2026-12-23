@@ -9,6 +9,7 @@ import functools
 import io
 import itertools
 import json
+import re
 import struct
 import sys
 import tempfile
@@ -54,6 +55,7 @@ class FakeGitHub:
     def __init__(self, fixture, name="fixture"):
         self.fixture, self.name = fixture, name
         self.calls = []
+        self.queries = []  # (query, variables) of every GraphQL request
 
     def _find(self, kind, key):
         self.calls.append((kind, key))
@@ -68,8 +70,22 @@ class FakeGitHub:
         return self._find("rest", path), {}
 
     def graphql(self, query, variables):
-        self.calls.append(("graphql", variables.get("login")))
+        """A query without a name gets fixture["graphql"]; "query Name" gets fixture["graphql_ops"]["Name"]."""
+        self.queries.append((query, dict(variables)))
+        named = re.match(r"\s*query\s+(\w+)", query)
         expected = self.fixture["config"]["login"]
+        if named:
+            self.calls.append(("graphql", named.group(1)))
+            if not any(expected in str(value) for value in variables.values()):
+                raise MissingFixture(f"The query {named.group(1)} does not ask about {expected!r}.")
+            try:
+                return json.loads(json.dumps(self.fixture["graphql_ops"][named.group(1)]))
+            except KeyError:
+                raise MissingFixture(
+                    f"No fixture for the GraphQL query {named.group(1)!r} in {self.name}. "
+                    'Add it under "graphql_ops" in the fixture.'
+                ) from None
+        self.calls.append(("graphql", variables.get("login")))
         if variables.get("login") != expected:
             raise MissingFixture(
                 f"No fixture for the GraphQL query of {variables.get('login')!r} in {self.name}; "

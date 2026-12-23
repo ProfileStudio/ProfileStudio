@@ -22,9 +22,51 @@ without a UTF-8 BOM.
 | `accent` | a color (`cyan`, `green`, `amber`, `magenta`), a Linux distro (`ubuntu`, `arch`, `debian`, `fedora`, `mint`, `cachyos`) or a system color (`vscode`, `ide`, `notebook`, `win`, `mac`, `browser`, `sql`, `git`). Or your own color: `"#ff6600"` (both modes) or `{"light": "#4b5563", "dark": "#d4d8de"}`. `crt` uses it as phosphor (`amber`, `green`, `cyan`, `magenta`). `classic` and `handheld` ignore it | terminal `cyan`, editor `vscode`, ide `ide`, vim `green`, notebook `notebook`, win11 `win`, macos `mac`, crt `amber`, browser `browser`, sql `sql`, git `git` |
 | `host` | host shown as `user@host` in the terminal title bar | the distro of `accent`, else `github` |
 | `lang` | `en`, `es` | `en` |
-| `tiles` | four of `repos`, `contributions`, `prs`, `stars`, `followers`, `production` | `repos`, `contributions`, `prs`, `production` |
+| `tiles` | up to four of the metrics below | `repos`, `contributions`, `prs`, `production` |
+| `level` | `true` adds an overall level (1 to 10) to the profile signal card | `false` |
 
-`production` counts the featured projects whose `kind` is `prod`.
+## Tile metrics
+
+"Token" numbers depend on what the token of the run can read, so a local run and the weekly workflow
+may differ. "Public" numbers are the same with any token. GitHub can report contributions in private
+repositories only as a total: `contributions` and `contributions_all_time` then include them, while
+`prs`, `reviews` and `issues` leave them out.
+
+| Tile | Counts | Period | Visibility |
+|---|---|---|---|
+| `repos` | own repositories that are not forks, plus the featured ones | now | token |
+| `contributions` | contributions | last 12 months | token |
+| `prs` | pull requests opened | last 12 months | token |
+| `stars` | stars of own repositories | now | token |
+| `followers` | followers | now | public |
+| `production` | featured projects whose `kind` is `prod` | now | from `profile.json` |
+| `reviews` | pull request reviews | last 12 months | token |
+| `issues` | issues opened | last 12 months | token |
+| `discussions_answered` | discussions where the accepted answer is yours | all time | public |
+| `merged_pr_ratio` | merged / (merged + closed without merging), rounded down; open ones are left out. `—` without any | all time | public |
+| `contributed_to` | repositories of other owners you committed to, reviewed, or opened a pull request or issue in (up to 100 per kind) | last 12 months | public |
+| `contributions_all_time` | contributions of every year on your profile | all time | token |
+
+Extra requests are made only for what the profile uses: none for `reviews`, `issues` and
+`contributed_to`; one shared by `merged_pr_ratio`, `discussions_answered` and `level`; one per five
+years of activity for `contributions_all_time`.
+
+## Level
+
+`"level": true` draws "Level N of 10" at the bottom left of the profile signal card. It uses public
+activity only. Each signal `x` earns `weight × min(1, ln(1 + x) / ln(1 + full))`:
+
+| Signal | Weight | `full` |
+|---|---|---|
+| merged pull requests | 30 | 1000 |
+| reviews of other people's pull requests | 20 | 1000 |
+| issues opened | 10 | 500 |
+| discussions answered | 10 | 100 |
+| stars on own repositories | 15 | 5000 |
+| own repositories | 15 | 100 |
+
+The level is `min(10, 1 + floor(score / 10))`. A new account is level 1. It measures public
+activity, not skill.
 
 ## Custom colors
 
