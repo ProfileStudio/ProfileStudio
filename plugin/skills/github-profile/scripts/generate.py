@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# GENERATED FILE: do not edit it by hand, the next update would drop the changes. Colors and texts
+# are set in data/profile.json. The source of this file is the folder profilestudio/ of
+# https://github.com/ProfileStudio/ProfileStudio: edit it there and run tools/build_generator.py.
 """Generates the SVG cards and README.md of a GitHub profile repository.
 
 Reads data/profile.json (editable texts and design choices) and calls the GitHub API for
@@ -24,29 +27,33 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Callable, NamedTuple
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "assets"
 
-W = 840          # width of every SVG, margin included
-M = 6            # transparent margin around each card
-CARD_W = W // 2  # width of each card in pairs (projects)
-PX = M + 16      # top of the content area inside the frame
-IX = PX + 24     # left edge of the content
-IW = W - 2 * IX  # content width of full-width cards
-BAR = 28         # height of the title bar of windowed themes
+# ───────────────────────── profilestudio/state.py ─────────────────────────
+# What the current run knows. main.py fills it in; every other module only reads it.
+#
+# Always read the values through ctx (`ctx.theme`): importing a value would copy it before it is set.
 
-THEME = "terminal"  # set from profile.json; see THEMES
-ACCENT = "cyan"  # key of ACCENTS: a color, a Linux distribution or a system color
-S = {}           # interface strings for the chosen language
+ctx = SimpleNamespace(
+    root=None,         # folder of the profile repository
+    assets=None,       # root / "assets"
+    login="",          # GitHub login
+    token=None,        # GitHub token
+    today=None,        # date of the run
+    theme="terminal",  # one of THEMES
+    accent="cyan",     # key of ACCENTS: a color, a Linux distribution or a system color
+    overrides={},      # "theme_overrides" from profile.json, already checked by load_overrides()
+    scheme="auto",     # "auto" follows the viewer; "dark" or "light" always draws that palette
+    host="github",     # host in the terminal title bar; a distro accent sets its own
+    text={},           # STRINGS of the chosen language
+    lang_rank={},      # language -> position in the language stack, for the fixed-palette themes
+)
 
-LANG_COLORS = {
-    "Python": "#3572A5", "TypeScript": "#1fa7c9", "JavaScript": "#d4a72c", "C++": "#f34b7d",
-    "HTML": "#e34c26", "CSS": "#7b5ea7", "PLpgSQL": "#336790", "GDScript": "#355570",
-    "Rust": "#dea584", "Go": "#00ADD8", "C": "#8a8f98", "Shell": "#89e051", "QML": "#44a51c",
-    "Java": "#b07219", "Kotlin": "#A97BFF", "Swift": "#F05138", "Dart": "#00B4AB", "PHP": "#4F5D95",
-}
-LANG_LABELS = {"PLpgSQL": "PL/pgSQL"}
+
+# ───────────────────────── profilestudio/strings.py ─────────────────────────
+# Every text of the cards and README.md, by language. A new card adds its texts to each one.
 
 STRINGS = {
     "en": {
@@ -85,12 +92,14 @@ STRINGS = {
     },
 }
 
-# ───────────────────────── themes ─────────────────────────
-# Every theme draws a window with a title bar. Light colors by default, dark ones under
-# prefers-color-scheme. GitHub serves README
-# images as <img>, so the SVG follows the viewer's theme on its own.
 
-# Terminal theme: windows with a title bar, monospace prompts, one accent color.
+# ───────────────────────── profilestudio/themes.py ─────────────────────────
+# Theme data: names, CSS and accent colors.
+#
+# Every theme draws a window with a title bar. Light colors by default, dark ones under
+# prefers-color-scheme. GitHub serves README images as <img>, so the SVG follows the viewer's theme on
+# its own. @AL@ and @AD@ stand for the accent (light, dark) and @P@ for the phosphor of the crt theme.
+
 ACCENTS = {  # (light, dark)
     "cyan": ("#0b7fa8", "#7dcfff"), "green": ("#3f7d1c", "#9ece6a"),
     "amber": ("#9a6700", "#e0af68"), "magenta": ("#7c3aed", "#bb9af7"),
@@ -112,6 +121,7 @@ CRT_PHOSPHOR = {"amber": "#ffb000", "green": "#41ff7a", "cyan": "#5ef1ff", "mage
 # The handheld theme draws everything with four greens
 HANDHELD = ("#0f380f", "#306230", "#8bac0f", "#9bbc0f")
 
+# Terminal theme: windows with a title bar, monospace prompts, one accent color.
 TERMINAL_STYLE = """<style>
 .f{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
 .m{font-family:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace}
@@ -400,26 +410,28 @@ STYLES = {"terminal": TERMINAL_STYLE, "editor": EDITOR_STYLE, "classic": CLASSIC
           "notebook": NOTEBOOK_STYLE, "handheld": HANDHELD_STYLE, "crt": CRT_STYLE, "browser": BROWSER_STYLE,
           "sql": SQL_STYLE, "git": GIT_STYLE}
 
+
+# ───────────────────────── profilestudio/styles.py ─────────────────────────
+# The CSS of a run: theme, accent, custom colors and contrast warnings.
+
 DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme:dark\)\{(.*?\})\}", re.S)
-OVERRIDES = {}  # "theme_overrides" from profile.json, already checked by load_overrides()
-SCHEME = "auto"  # "auto" follows the viewer; "dark" or "light" always draws that palette
 
 
 def style():
-    light, dark = ACCENTS.get(ACCENT, ACCENTS["cyan"])
-    css = STYLES[THEME]
+    light, dark = ACCENTS.get(ctx.accent, ACCENTS["cyan"])
+    css = STYLES[ctx.theme]
     extra = override_css()
     if extra:
         css = css.replace("</style>", extra + "</style>")
     css = css.replace("@AL@", light).replace("@AD@", dark).replace("@P@", phosphor())
-    if SCHEME == "dark":  # the dark rules apply always: they come after the light ones
+    if ctx.scheme == "dark":  # the dark rules apply always: they come after the light ones
         css = DARK_BLOCK.sub(r"\1", css)
-    elif SCHEME == "light":
+    elif ctx.scheme == "light":
         css = DARK_BLOCK.sub("", css)
     return css
 
 
-# ───────────────────────── custom colors (levels 1 and 2) ─────────────────────────
+# ── custom colors: accent (level 1) and theme_overrides (level 2) ──
 # Friendly names for the colors every theme shares. Each maps to (CSS class, property).
 ROLES = {
     "background": [(".frame", "fill")],
@@ -495,7 +507,7 @@ def load_overrides(o):
 
 def override_css():
     """CSS added after the theme's own, so it wins. Light rules apply only in light mode."""
-    o = OVERRIDES
+    o = ctx.overrides
     if not o:
         return ""
 
@@ -509,9 +521,9 @@ def override_css():
     light = rules(o.get("light", {})) + o["css"].get("light", "")
     dark = rules(o.get("dark", {})) + o["css"].get("dark", "")
     out = o["css"].get("both", "")
-    if light and SCHEME == "auto":
+    if light and ctx.scheme == "auto":
         out += f"@media (prefers-color-scheme:light){{{light}}}"
-    elif light and SCHEME == "light":
+    elif light and ctx.scheme == "light":
         out += light
     if dark:  # written as a dark block, so color_scheme treats it like the theme's own
         out += f"@media (prefers-color-scheme:dark){{{dark}}}"
@@ -553,7 +565,7 @@ def palette_report():
 
     warnings = []
     for mode, top, base in (("light", light_part, light_part), ("dark", dark_part, light_part)):
-        if SCHEME != "auto" and mode != SCHEME:
+        if ctx.scheme != "auto" and mode != ctx.scheme:
             continue
         get = lambda cls: value(top, cls) or value(base, cls)
         bg = get(".frame")
@@ -566,502 +578,60 @@ def palette_report():
 
 
 def phosphor():
-    return CRT_PHOSPHOR.get(ACCENT) or ACCENTS.get(ACCENT, ACCENTS["amber"])[1]
+    return CRT_PHOSPHOR.get(ctx.accent) or ACCENTS.get(ctx.accent, ACCENTS["amber"])[1]
 
 
 def term():
-    return THEME == "terminal"
+    return ctx.theme == "terminal"
 
 
 def codey():
     """Themes that write data as code: stack items as "strings", titles as functions."""
-    return THEME in ("editor", "ide")
+    return ctx.theme in ("editor", "ide")
 
 
 def mono():
     """Themes whose titles, numbers and labels use the monospace font."""
-    return THEME in ("terminal", "editor", "ide", "vim", "handheld", "crt", "sql", "git")
+    return ctx.theme in ("terminal", "editor", "ide", "vim", "handheld", "crt", "sql", "git")
 
 
 def retro():
     """Fixed-palette themes drawn with square pixels and block progress bars."""
-    return THEME in ("handheld", "crt")
+    return ctx.theme in ("handheld", "crt")
 
 
-LOGIN = ""  # GitHub login, for the browser theme's addresses
-TABLES = {"profileSignal": "signal", "languageStack": "languages", "toolkit": "toolkit", "contributions": "activity"}
+# ───────────────────────── profilestudio/langs.py ─────────────────────────
+# Colors, names and shares of programming languages.
+
+LANG_COLORS = {
+    "Python": "#3572A5", "TypeScript": "#1fa7c9", "JavaScript": "#d4a72c", "C++": "#f34b7d",
+    "HTML": "#e34c26", "CSS": "#7b5ea7", "PLpgSQL": "#336790", "GDScript": "#355570",
+    "Rust": "#dea584", "Go": "#00ADD8", "C": "#8a8f98", "Shell": "#89e051", "QML": "#44a51c",
+    "Java": "#b07219", "Kotlin": "#A97BFF", "Swift": "#F05138", "Dart": "#00B4AB", "PHP": "#4F5D95",
+}
+LANG_LABELS = {"PLpgSQL": "PL/pgSQL"}
 
 
-def short_hash(seed):
-    return hashlib.sha1(seed.encode()).hexdigest()[:7]
-
-
-def fit(s, size, width, mono=False):
-    """Cut s with an ellipsis so it fits width."""
-    if text_width(s, size, mono=mono) <= width:
-        return s
-    while s and text_width(s + "…", size, mono=mono) > width:
-        s = s[:-1]
-    return s + "…"
-
-
-LANG_RANK = {}  # language -> position in the language stack, for the fixed-palette themes
+def lang_segments(langs, ignore):
+    """[(name, share)] sorted, without the ignored languages."""
+    ignore = set(ignore)
+    langs = {k: v for k, v in langs.items() if k not in ignore}
+    total = sum(langs.values()) or 1
+    return [(k, v / total) for k, v in sorted(langs.items(), key=lambda kv: -kv[1])]
 
 
 def lang_color(name):
-    if name in OVERRIDES.get("languages", {}):
-        return OVERRIDES["languages"][name]
-    if THEME == "handheld":
-        return (HANDHELD[0], HANDHELD[1], "#5f7f12")[LANG_RANK.get(name, len(name)) % 3]
-    if THEME == "crt":
+    if name in ctx.overrides.get("languages", {}):
+        return ctx.overrides["languages"][name]
+    if ctx.theme == "handheld":
+        return (HANDHELD[0], HANDHELD[1], "#5f7f12")[ctx.lang_rank.get(name, len(name)) % 3]
+    if ctx.theme == "crt":
         return phosphor()
     return LANG_COLORS.get(name, "#8b949e")
 
 
-# ───────────────────────── helpers ─────────────────────────
-
-def esc(s):
-    return html.escape(str(s), quote=True)
-
-
-def text_width(s, size, bold=False, mono=False):
-    """Estimated width in px. Conservative: fonts differ between systems."""
-    mono = mono or THEME in ("vim", "handheld", "crt", "sql")  # their body font is monospace too
-    return len(s) * size * (0.62 if mono else 0.6 if bold else 0.55)
-
-
-def wrap(s, size, width, bold=False):
-    lines, cur = [], ""
-    for word in s.split():
-        trial = f"{cur} {word}".strip()
-        if cur and text_width(trial, size, bold) > width:
-            lines.append(cur)
-            cur = word
-        else:
-            cur = trial
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def fmt_day(d):
-    month = S["months"][d.month - 1]
-    return f"{month} {d.day}" if S is STRINGS["en"] else f"{d.day} {month}"
-
-
-def fmt_date(iso):
-    return fmt_day(dt.datetime.fromisoformat(iso.replace("Z", "+00:00")))
-
-
-def fmt_full(d):
-    return f"{fmt_day(d)}, {d.year}" if S is STRINGS["en"] else f"{fmt_day(d)} {d.year}"
-
-
-def t(x, y, s, size=13, cls="t1", weight=None, anchor=None, extra="", mono=False):
-    font = "m" if mono else "f"
-    attrs = f'x="{x}" y="{y}" font-size="{size}" class="{font} {cls}"'
-    if weight:
-        attrs += f' font-weight="{weight}"'
-    if anchor:
-        attrs += f' text-anchor="{anchor}"'
-    return f"<text {attrs} {extra}>{esc(s)}</text>"
-
-
-def svg(w, h, title, body, defs=""):
-    if THEME == "crt":
-        defs += (
-            '<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4" result="b"/>'
-            '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-            '<pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" fill-opacity=".35"/></pattern>'
-            '<radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/>'
-            '<stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>'
-        )
-        fw, fh = w - 2 * M, h - 2 * M
-        body = (f'<g filter="url(#glow)">{body}</g><g clip-path="url(#fc)" pointer-events="none">'
-                f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" fill="url(#scan)"/>'
-                f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" fill="url(#vig)"/></g>')
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
-        f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>{style()}'
-        f"<defs>{defs}</defs>{body}</svg>\n"
-    )
-
-
-def code(x, y, parts, size=14, weight="700"):
-    """One line of syntax-colored monospace text: parts is a list of (text, css class)."""
-    spans = "".join(f'<tspan class="{cls}">{esc(text)}</tspan>' for text, cls in parts)
-    return f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" class="m" xml:space="preserve">{spans}</text>'
-
-
-def bevel(x, y, w, h, raised=True):
-    """Classic 3D edge: light top-left and dark bottom-right (raised), or the reverse (sunken)."""
-    r = lambda rx, ry, rw, rh, c: f'<rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" class="{c}"/>'
-    if raised:
-        return (r(x, y, w, 1, "hi") + r(x, y, 1, h, "hi") + r(x, y + h - 1, w, 1, "dk") + r(x + w - 1, y, 1, h, "dk")
-                + r(x + 1, y + h - 2, w - 2, 1, "sh") + r(x + w - 2, y + 1, 1, h - 2, "sh"))
-    return (r(x, y, w, 1, "sh") + r(x, y, 1, h, "sh") + r(x + 1, y + 1, w - 2, 1, "dk") + r(x + 1, y + 1, 1, h - 2, "dk")
-            + r(x, y + h - 1, w, 1, "hi") + r(x + w - 1, y, 1, h, "hi"))
-
-
-def wtitle(kind, human, repo=""):
-    """Window title for each theme. kind: header, sig, lang, tool, act or project."""
-    if THEME == "terminal":
-        return {"header": human, "sig": "profile — signal", "lang": "stack — languages", "tool": "toolkit",
-                "act": "git log — activity", "project": "~/" + repo}[kind]
-    if THEME == "editor":
-        return {"header": "README.md", "sig": "signal.ts", "lang": "languages.ts", "tool": "toolkit.ts",
-                "act": "activity.ts", "project": repo + "/README.md"}[kind]
-    if THEME == "ide":
-        return {"header": human, "sig": "Signal.kt", "lang": "Languages.kt", "tool": "Toolkit.kt",
-                "act": "Activity.kt", "project": repo}[kind]
-    if THEME == "vim":
-        return {"header": "README.md", "sig": "signal.md", "lang": "languages.md", "tool": "toolkit.md",
-                "act": "activity.md", "project": repo + "/README.md"}[kind]
-    if THEME == "notebook":
-        return {"header": "profile.ipynb", "sig": "signal.ipynb", "lang": "languages.ipynb",
-                "tool": "toolkit.ipynb", "act": "activity.ipynb", "project": repo + ".ipynb"}[kind]
-    if THEME == "browser":
-        tab = {"sig": "signal", "lang": "languages", "tool": "toolkit", "act": "activity"}
-        return human if kind == "header" else f"github.com/{repo}" if kind == "project" else f"github.com/{LOGIN}?tab={tab[kind]}"
-    if THEME == "sql":
-        return f"{LOGIN}@db: " + {"header": "profile", "sig": "signal", "lang": "languages", "tool": "toolkit",
-                                  "act": "activity", "project": repo}[kind]
-    if THEME == "git":
-        return "git log — " + {"header": "profile", "sig": "signal", "lang": "languages", "tool": "toolkit",
-                               "act": "activity", "project": repo}[kind]
-    if retro():
-        return (repo if kind == "project" else human).upper()
-    return human
-
-
-def shell(w, h, title=""):
-    """Window frame of the active theme, with its title bar. Returns (defs, body)."""
-    fw, fh = w - 2 * M, h - 2 * M
-    rx = {"terminal": 10, "editor": 6, "classic": 0, "win11": 8, "macos": 10, "ide": 8, "vim": 6,
-          "notebook": 4, "handheld": 4, "crt": 18, "browser": 8, "sql": 8, "git": 8}[THEME]
-    defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{fw}" height="{fh}" rx="{rx}"/></clipPath>'
-    frame = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>'
-    cy = M + BAR // 2
-    bar_bg = f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="{fw}" height="{BAR}" class="bar"/></g>'
-    bar_line = f'<line x1="{M}" y1="{M + BAR}.5" x2="{w - M}" y2="{M + BAR}.5" class="sep" stroke-width="1"/>'
-    lights = "".join(f'<circle cx="{M + 18 + i * 16}" cy="{cy}" r="5" class="k{i + 1}"/>' for i in range(3))
-
-    if THEME in ("terminal", "macos"):
-        label = t(w // 2, cy + 4, title, 11.5 if term() else 12, "t2", None if term() else "600",
-                  anchor="middle", mono=term()) if title else ""
-        return defs, frame + bar_bg + bar_line + lights + label
-
-    if THEME == "editor":
-        tab_w = text_width(title, 11.5, mono=True) + 44
-        body = frame + bar_bg + bar_line
-        body += f'<rect x="{M + 1}" y="{M + 1}" width="{tab_w:.0f}" height="{BAR}" class="tab"/>'
-        body += f'<rect x="{M + 1}" y="{M + 1}" width="{tab_w:.0f}" height="2" class="ac"/>'
-        body += t(M + 14, cy + 4, title, 11.5, "t1", mono=True) + t(M + tab_w - 14, cy + 4, "×", 12, "t2", anchor="end")
-        if w == W:  # line numbers in the gutter of full-width cards
-            for n, y in enumerate(range(M + BAR + 26, h - M - 8, 21), 1):
-                body += t(M + 24, y, str(n), 10, "ln", anchor="end", mono=True)
-        return defs, body
-
-    if THEME == "browser":  # navigation buttons, address field with a padlock, menu
-        body = frame + bar_bg + bar_line
-        for i, glyph in enumerate(("←", "→", "↻")):
-            body += t(M + 16 + i * 20, cy + 4.5, glyph, 13, "t2", anchor="middle")
-        fx, fw2 = M + 72, w - M - 104
-        body += f'<rect x="{fx}.5" y="{cy - 10}.5" width="{fw2}" height="19" rx="9.5" class="field" stroke-width="1"/>'
-        body += (f'<rect x="{fx + 11}" y="{cy - 1}" width="8" height="6" rx="1" class="t2"/>'
-                 f'<path d="M{fx + 12.5} {cy - 1}v-2a2.5 2.5 0 0 1 5 0v2" fill="none" class="lk" stroke-width="1.4"/>')
-        body += t(fx + 26, cy + 4, fit(title, 11.5, fw2 - 40), 11.5, "t1")
-        body += t(w - M - 16, cy + 4.5, "⋮", 14, "t2", "700", anchor="middle")
-        return defs, body
-
-    if THEME == "sql":  # database icon, connection, status
-        body = frame + bar_bg + bar_line
-        x0 = M + 14
-        body += (f'<path d="M{x0} {cy - 5}v10a6 2.4 0 0 0 12 0v-10" class="db" stroke-width="1.4"/>'
-                 f'<ellipse cx="{x0 + 6}" cy="{cy - 5}" rx="6" ry="2.4" class="db" stroke-width="1.4"/>')
-        status = w == W  # the narrow project cards keep only the dot
-        body += t(M + 34, cy + 4, fit(title, 11.5, w - 2 * M - (150 if status else 60), mono=True), 11.5, "t1", "600", mono=True)
-        dot_x = w - M - (92 if status else 18)
-        body += f'<circle cx="{dot_x}" cy="{cy}" r="3.5" class="d-prod"/>'
-        body += t(w - M - 82, cy + 4, "connected", 11, "t2", mono=True) if status else ""
-        return defs, body
-
-    if THEME == "git":  # branch, title, commit graph in the gutter
-        body = frame + bar_bg + bar_line
-        body += t(M + 14, cy + 4, "⎇ main", 11.5, "ac", "700", mono=True)
-        body += t(w // 2, cy + 4, title, 11.5, "t2", anchor="middle", mono=True)
-        y1, y2 = M + BAR + 10, h - M - 10
-        if w == W:
-            a, b = M + 16, M + 30
-            yb, ym = M + BAR + 70, h - M - 46
-            body += f'<line x1="{a}" y1="{y1}" x2="{a}" y2="{y2}" class="l1" stroke-width="2"/>'
-            if ym - yb > 50:
-                body += (f'<path d="M{a} {yb}c0 12 {b - a} 8 {b - a} 22V{ym - 22}c0 14 {a - b} 10 {a - b} 22" '
-                         'class="l2" stroke-width="2"/>')
-                body += "".join(f'<circle cx="{b}" cy="{y}" r="3.5" class="dot l2" stroke-width="2"/>'
-                                for y in range(yb + 44, ym - 22, 52))
-            body += f'<circle cx="{a}" cy="{M + PX + 36 - M}" r="4.5" class="ac"/>'
-            body += "".join(f'<circle cx="{a}" cy="{y}" r="3.5" class="dot l1" stroke-width="2"/>'
-                            for y in range(M + PX + 90 - M, y2 - 6, 60))
-        else:
-            a = M + 11
-            body += f'<line x1="{a}" y1="{y1}" x2="{a}" y2="{y2}" class="l1" stroke-width="2"/>'
-            body += f'<circle cx="{a}" cy="{M + BAR + 28}" r="4" class="ac"/>'
-        return defs, body
-
-    if THEME == "ide":  # main toolbar: project, branch, run, window buttons; tool window strip
-        body = frame + bar_bg + bar_line
-        initials = "".join(word[0] for word in title.split()[:2]).upper() or "P"
-        body += f'<rect x="{M + 12}" y="{cy - 8}" width="16" height="16" rx="4" class="ac"/>'
-        body += t(M + 20, cy + 3.5, initials, 8, "mt", "700", anchor="middle")
-        body += t(M + 36, cy + 4, title, 12, "t1", "600")
-        body += t(M + 44 + text_width(title, 12, bold=True), cy + 4, "⎇ main", 11.5, "t2")
-        body += f'<path d="M{w - M - 152} {cy - 5}l8 5-8 5z" class="d-prod"/>'
-        for i, glyph in enumerate(("✕", "▢", "—")):
-            body += t(w - M - 18 - i * 36, cy + 4, glyph, 11, "t2", anchor="middle")
-        if w == W:
-            body += (f'<g clip-path="url(#fc)"><rect x="{M}" y="{M + BAR + 1}" width="26" height="{fh - BAR - 1}" class="strip"/></g>'
-                     f'<line x1="{M + 26}.5" y1="{M + BAR + 1}" x2="{M + 26}.5" y2="{h - M}" class="sep" stroke-width="1"/>')
-            for i in range(3):
-                body += f'<rect x="{M + 7}" y="{M + BAR + 12 + i * 26}" width="12" height="12" rx="3" class="icon" stroke-width="1.3"/>'
-        return defs, body
-
-    if THEME == "vim":  # status line on top: mode, file name, encoding; relative line numbers
-        body = frame + bar_bg + bar_line
-        body += (f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="74" height="{BAR}" class="ac"/></g>'
-                 + t(M + 37, cy + 4, "NORMAL", 11, "mt", "700", anchor="middle", mono=True))
-        body += t(M + 86, cy + 4, title, 11.5, "t1", "600", mono=True)
-        body += t(w - M - 12, cy + 4, "utf-8 · unix", 11, "t2", anchor="end", mono=True)
-        if w == W:
-            cur = 3
-            for n, y in enumerate(range(M + BAR + 26, h - M - 8, 21), 1):
-                num, cls = (str(n), "ac") if n == cur else (str(abs(n - cur)), "ln")
-                body += t(M + 26, y, num, 10, cls, "700" if n == cur else None, anchor="end", mono=True)
-        return defs, body
-
-    if THEME == "notebook":  # file name, toolbar glyphs, kernel status
-        body = frame + bar_bg + bar_line
-        body += t(M + 14, cy + 4, title, 11.5, "t1", "600", mono=True)
-        x = M + 26 + text_width(title, 11.5, mono=True)
-        for glyph in ("+", "✂", "⧉", "▶", "■", "↻") if w == W else ():
-            body += t(x, cy + 4, glyph, 12, "t2", anchor="middle")
-            x += 22
-        body += t(w - M - 30, cy + 4, "Python 3", 11, "t2", anchor="end")
-        body += f'<circle cx="{w - M - 18}" cy="{cy}" r="5" fill="none" class="sep" stroke-width="1.6"/>'
-        return defs, body
-
-    if THEME == "handheld":  # dark screen label, power light and two buttons
-        body = frame.replace('stroke-width="1"', 'stroke-width="2"')
-        body += f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="{fw}" height="{BAR}" class="bar"/></g>'
-        body += f'<rect x="{M + 12}" y="{cy - 4}" width="8" height="8" class="mt"/>'
-        body += t(M + 30, cy + 4, title, 11, "mt", "700", mono=True, extra='letter-spacing="1.5"')
-        for i, glyph in enumerate(("A", "B")):
-            bx = w - M - 20 - i * 24
-            body += f'<circle cx="{bx}" cy="{cy}" r="8" class="mt"/>' + t(bx, cy + 3.5, glyph, 9, "t1", "700", anchor="middle", mono=True)
-        return defs, body
-
-    if THEME == "crt":  # screen label and a terminal number
-        body = frame + bar_line
-        body += t(M + 18, cy + 5, "▌" + title, 14, "ac", "700", mono=True, extra='letter-spacing="1"')
-        body += t(w - M - 18, cy + 5, "TTY1", 14, "t2", anchor="end", mono=True)
-        return defs, body
-
-    if THEME == "classic":
-        defs += '<linearGradient id="tb" x1="0" x2="1"><stop offset="0" class="tb1"/><stop offset="1" class="tb2"/></linearGradient>'
-        body = f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" class="frame"/>' + bevel(M, M, fw, fh)
-        body += f'<rect x="{M + 3}" y="{M + 3}" width="{fw - 6}" height="20" fill="url(#tb)"/>'
-        body += t(M + 9, M + 17, title, 12, "tbt", "700")
-        for i, glyph in enumerate(("×", "□", "_")):
-            bx = w - M - 5 - 16 - i * 16 - (2 if i else 0)
-            body += f'<rect x="{bx}" y="{M + 6}" width="16" height="14" class="frame"/>' + bevel(bx, M + 6, 16, 14)
-            body += t(bx + 8, M + 17, glyph, 11, "t1", "700", anchor="middle")
-        return defs, body
-
-    # win11
-    body = frame + f'<rect x="{M + 14}" y="{cy - 7}" width="14" height="14" rx="3" class="ac"/>'
-    body += t(M + 38, cy + 4, title, 12, "t1") if title else ""
-    for i, glyph in enumerate(("✕", "▢", "—")):
-        body += t(w - M - 24 - i * 44, cy + 4, glyph, 11, "t2", anchor="middle")
-    return defs, body
-
-
-def titles(top, title, subtitle, cmd, ident):
-    """Section heading. cmd is the shell command (terminal); ident the function name (editor)."""
-    if term():
-        return (
-            t(IX, top + 40, "$", 14, "ac", "700", mono=True)
-            + t(IX + 18, top + 40, cmd, 14, "t1", "700", mono=True)
-            + t(IX, top + 62, f"# {title} · {subtitle}", 12, "t2", mono=True)
-        )
-    if THEME == "editor":
-        return (
-            code(IX, top + 40, [("export function ", "kw"), (ident, "fn"), ("() {", "t1")])
-            + t(IX, top + 62, f"// {title} · {subtitle}", 12, "cm", mono=True)
-        )
-    if THEME == "browser":
-        tw = len(title) * 22 * 0.54  # the box hugs the text, so a closer estimate than text_width
-        tip = f"h2.title  {tw:.0f}×30"
-        tip_w = text_width(tip, 10.5, mono=True) + 12
-        return (
-            f'<rect x="{IX - 5}.5" y="{top + 15}.5" width="{tw + 10:.0f}" height="30" rx="2" class="insp" stroke-width="1" stroke-dasharray="3 2"/>'
-            + t(IX, top + 38, title, 22, "t1", "700")
-            + f'<rect x="{IX + tw + 14:.0f}" y="{top + 20}" width="{tip_w:.0f}" height="20" rx="3" class="tip"/>'
-            + t(IX + tw + 20, top + 34, tip, 10.5, "tipt", mono=True)
-            + t(IX, top + 62, subtitle, 12.5, "t2", "600")
-        )
-    if THEME == "sql":
-        return (
-            code(IX, top + 40, [("db> ", "ac"), ("SELECT * FROM ", "kw"), (TABLES.get(ident, ident), "t1"), (";", "t2")])
-            + t(IX, top + 62, f"-- {title} · {subtitle}", 12, "cm", mono=True)
-        )
-    if THEME == "git":
-        return (
-            code(IX, top + 40, [(short_hash(ident) + " ", "hash"), ("(", "ref"), ("HEAD -> ", "head"), ("main", "br"),
-                                (") ", "ref"), (title, "t1")], 14)
-            + t(IX, top + 62, subtitle, 12, "t2", mono=True)
-        )
-    if THEME == "ide":
-        return (
-            code(IX, top + 40, [("fun ", "kw"), (ident, "fn"), ("() {", "t1")])
-            + t(IX, top + 62, f"// {title} · {subtitle}", 12, "cm", mono=True)
-        )
-    if THEME == "vim":
-        return (
-            t(IX, top + 40, "##", 14, "ac", "700", mono=True) + t(IX + 26, top + 40, title, 14, "t1", "700", mono=True)
-            + t(IX, top + 62, f"> {subtitle}", 12, "t2", mono=True)
-        )
-    if THEME == "notebook":
-        n = {"profileSignal": 1, "languageStack": 2, "toolkit": 3, "contributions": 4}.get(ident, 1)
-        cx = IX + 44
-        return (
-            f'<rect x="{IX - 14}" y="{top + 21}" width="3" height="50" class="sel"/>'
-            + t(IX, top + 40, f"[{n}]:", 12, "t2", mono=True)
-            + f'<rect x="{cx}.5" y="{top + 23}.5" width="{W - IX - cx - 1}" height="25" rx="2" class="cell" stroke-width="1"/>'
-            + code(cx + 10, top + 40, [("profile", "t1"), (".", "t1"), (ident, "fn"), ("()", "t1")], 12.5, "400")
-            + t(IX, top + 66, f"[{n}]:", 12, "op", mono=True)
-            + t(cx + 10, top + 66, f"{title} · {subtitle}", 12.5, "t2", "600")
-        )
-    if retro():
-        return (
-            t(IX, top + 40, ("▶ " if THEME == "handheld" else "> ") + title.upper(), 15 if THEME == "handheld" else 17,
-              "ac", "700", mono=True, extra='letter-spacing="1"')
-            + t(IX, top + 62, subtitle, 12 if THEME == "handheld" else 15, "t2", mono=True)
-        )
-    if THEME == "classic":
-        return t(IX, top + 40, title, 16, "t1", "700") + t(IX, top + 60, subtitle, 12, "t2")
-    weight = "600" if THEME == "win11" else "700"
-    return t(IX, top + 38, title, 22, "t1", weight) + t(IX, top + 60, subtitle, 12.5, "t2", "600")
-
-
-def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False):
-    """quoted: the editor theme shows stack items as "strings", two characters wider."""
-    x, row, out = x0, 0, []
-    for label in labels:
-        w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
-        if x + w > max_x and x > x0:
-            row += 1
-            x = x0
-        out.append((label, x, row, w))
-        x += w + gap
-    return out, row + 1
-
-
-def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
-    parts = []
-    rx = {"terminal": 4, "editor": 3, "classic": 0, "win11": 4, "macos": h / 2, "ide": 4, "vim": 2,
-          "notebook": 3, "handheld": 0, "crt": 0, "browser": 6, "sql": 0, "git": 4}[THEME]
-    for label, x, row, w in items:
-        y = y0 + row * (h + row_gap)
-        text, cls_text = label, tcls
-        if THEME == "classic":  # raised buttons
-            parts.append(f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{h}" class="chip"/>' + bevel(round(x), y, round(w), h))
-            cls_text = "t1"
-        else:
-            parts.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{rx}" class="{"pill" if pill else "chip"}" stroke-width="1"/>')
-            if codey() and not pill:
-                text, cls_text = f'"{label}"', "str"
-        parts.append(t(f"{x + w / 2:.1f}", y + h / 2 + 4.2, text, size, cls_text,
-                       "600" if pill else None, anchor="middle", mono=(codey() and not pill) or THEME in ("vim", "crt", "sql")))
-    return "".join(parts)
-
-
-def tile(x, y, w, h):
-    """Background of a stat tile."""
-    if THEME == "classic":
-        return f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{h}" class="tile"/>' + bevel(round(x), y, round(w), h, raised=False)
-    rx = {"terminal": 6, "editor": 3, "win11": 6, "macos": 10, "ide": 6, "vim": 2, "notebook": 3, "handheld": 0, "crt": 3,
-          "browser": 8, "sql": 0, "git": 6}[THEME]
-    sw = 2 if THEME == "handheld" else 1
-    return f'<rect x="{x + 0.5:.1f}" y="{y + 0.5}" width="{w:.1f}" height="{h}" rx="{rx}" class="tile" stroke-width="{sw}"/>'
-
-
-def milestone(v):
-    for m in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000):
-        if v <= m:
-            return m
-    return v
-
-
-def bar(x, y, w, h, frac, cls=None, color=None):
-    """Progress bar: segmented blocks (terminal, classic, retro), flat (editor, vim, notebook) or rounded."""
-    frac = min(1, max(frac, 0.03))
-    fill = f'class="{cls}"' if cls else f'fill="{color}"'
-    if THEME in ("terminal", "classic", "git") or retro():
-        inner = ""
-        if THEME == "classic":  # sunken white trough, blocks inside
-            inner = f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" class="track"/>' + bevel(round(x), y, round(w), h, raised=False)
-            x, y, w, h = x + 2, y + 2, w - 4, h - 4
-        n, gap = 20 if THEME == "classic" else 24, 2
-        seg = (w - gap * (n - 1)) / n
-        on = max(1, round(frac * n))
-        return inner + "".join(
-            f'<rect x="{x + i * (seg + gap):.1f}" y="{y}" width="{seg:.1f}" height="{h}" rx="{1 if term() else 0}" '
-            + (fill if i < on else ('fill="none"' if THEME == "classic" else 'class="track"')) + "/>"
-            for i in range(n)
-        )
-    r = 0 if THEME == "sql" else 1 if THEME in ("editor", "vim", "notebook") else h / 2
-    return (
-        f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{r}" class="track"/>'
-        f'<rect x="{x:.1f}" y="{y}" width="{w * frac:.1f}" height="{h}" rx="{r}" {fill}/>'
-    )
-
-
-def donut(cx, cy, r, frac, color):
-    c = 2 * math.pi * r
-    return (
-        f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke-width="6" class="trk"/>'
-        f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" stroke-width="6" '
-        f'stroke-linecap="{"butt" if THEME in ("terminal", "editor", "classic", "vim", "sql", "git") or retro() else "round"}" '
-        f'stroke-dasharray="{c * frac:.1f} {c:.1f}" transform="rotate(-90 {cx} {cy})"/>'
-        + t(cx, cy + 3.8, f"{frac * 100:.0f}%", 10.5, "t1", "700", "middle")
-    )
-
-
-def image_info(raw):
-    """(mime, width, height) of a JPEG, PNG or WebP, read from its header without dependencies."""
-    if raw[:3] == b"\xff\xd8\xff":
-        i = 2
-        while i < len(raw):
-            marker = raw[i + 1]
-            length = int.from_bytes(raw[i + 2:i + 4], "big")
-            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
-                return "image/jpeg", int.from_bytes(raw[i + 7:i + 9], "big"), int.from_bytes(raw[i + 5:i + 7], "big")
-            i += 2 + length
-    if raw[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png", int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
-    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        chunk = raw[12:16]
-        if chunk == b"VP8X":
-            return "image/webp", 1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little")
-        if chunk == b"VP8L":
-            bits = int.from_bytes(raw[21:25], "little")
-            return "image/webp", (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-        if chunk == b"VP8 ":
-            return "image/webp", int.from_bytes(raw[26:28], "little") & 0x3FFF, int.from_bytes(raw[28:30], "little") & 0x3FFF
-    raise ValueError("portrait must be a JPEG, PNG or WebP file")
-
-
-# ───────────────────────── GitHub API ─────────────────────────
+# ───────────────────────── profilestudio/github.py ─────────────────────────
+# GitHub API: token, requests and the data the cards draw.
 
 def get_token():
     for var in ("GH_TOKEN", "GITHUB_TOKEN"):
@@ -1073,11 +643,8 @@ def get_token():
         sys.exit("No token: set GH_TOKEN or sign in with `gh auth login`.")
 
 
-TOKEN = None
-
-
 def request(url, data=None):
-    headers = {"Authorization": f"Bearer {TOKEN}", "User-Agent": "profile-cards", "Accept": "application/vnd.github+json"}
+    headers = {"Authorization": f"Bearer {ctx.token}", "User-Agent": "profile-cards", "Accept": "application/vnd.github+json"}
     if data is not None:
         data = json.dumps(data).encode()
         headers["Content-Type"] = "application/json"
@@ -1118,33 +685,614 @@ def commit_count(repo):
     return int(m.group(1)) if m else len(body)
 
 
-# ───────────────────────── cards ─────────────────────────
+# What fetch_data() returns, for the `data` of each card. Every run asks for all of it.
+DATA = {
+    "metrics": {
+        "description": "Totals of the profile: repos (own ones that are not forks, plus the featured ones), "
+                       "contributions and prs of the last year, stars, followers.",
+        "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GET /users/{login}/repos"],
+        "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
+    "calendar": {
+        "description": "Contributions of the last year, by week and day.",
+        "api": ["GraphQL user.contributionsCollection.contributionCalendar"],
+        "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
+    "languages": {
+        "description": "Bytes of code by language, over the same repositories as metrics.repos.",
+        "api": ["GET /users/{login}/repos", "GET /repos/{repo}/languages"],
+        "access": "Any token; a private featured repository needs one that can read it.",
+    },
+    "projects": {
+        "description": "By featured repository: commits, pushed_at and languages.",
+        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits"],
+        "access": "Any token; a private featured repository needs one that can read it.",
+    },
+}
 
-def lang_segments(langs, ignore):
-    """[(name, share)] sorted, without the ignored languages."""
-    langs = {k: v for k, v in langs.items() if k not in ignore}
-    total = sum(langs.values()) or 1
-    return [(k, v / total) for k, v in sorted(langs.items(), key=lambda kv: -kv[1])]
+
+def fetch_data(cfg):
+    """All the live data of a run: one value for each key of DATA."""
+    login = cfg["login"]
+    user = graphql(
+        """query($login:String!){user(login:$login){followers{totalCount}
+            contributionsCollection{totalPullRequestContributions
+              contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}""",
+        {"login": login},
+    )["user"]
+    contrib = user["contributionsCollection"]
+    calendar = contrib["contributionCalendar"]
+
+    owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
+    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
+
+    languages = {}
+    for repo in sorted(repos):
+        langs, _ = rest(f"/repos/{repo}/languages")
+        for k, v in langs.items():
+            languages[k] = languages.get(k, 0) + v
+
+    projects = {}
+    for p in cfg["projects"]:
+        meta, _ = rest(f"/repos/{p['repo']}")
+        langs, _ = rest(f"/repos/{p['repo']}/languages")
+        projects[p["repo"]] = {"commits": commit_count(p["repo"]), "pushed_at": meta["pushed_at"], "languages": langs}
+
+    metrics = {
+        "repos": len(repos),
+        "contributions": calendar["totalContributions"],
+        "prs": contrib["totalPullRequestContributions"],
+        "stars": sum(r["stargazers_count"] for r in owned),
+        "followers": user["followers"]["totalCount"],
+    }
+    return {"metrics": metrics, "calendar": calendar, "languages": languages, "projects": projects}
 
 
-def build_header(cfg, handle):
+# ───────────────────────── profilestudio/drawing.py ─────────────────────────
+# Shared drawing helpers: sizes, text, chips, tiles and bars. They return pieces of SVG as text.
+
+W = 840          # width of every SVG, margin included
+M = 6            # transparent margin around each card
+CARD_W = W // 2  # width of each card in pairs (projects)
+PX = M + 16      # top of the content area inside the frame
+IX = PX + 24     # left edge of the content
+IW = W - 2 * IX  # content width of full-width cards
+BAR = 28         # height of the title bar of windowed themes
+
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+def text_width(s, size, bold=False, mono=False):
+    """Estimated width in px. Conservative: fonts differ between systems."""
+    mono = mono or ctx.theme in ("vim", "handheld", "crt", "sql")  # their body font is monospace too
+    return len(s) * size * (0.62 if mono else 0.6 if bold else 0.55)
+
+
+def wrap(s, size, width, bold=False):
+    lines, cur = [], ""
+    for word in s.split():
+        trial = f"{cur} {word}".strip()
+        if cur and text_width(trial, size, bold) > width:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = trial
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def fit(s, size, width, mono=False):
+    """Cut s with an ellipsis so it fits width."""
+    if text_width(s, size, mono=mono) <= width:
+        return s
+    while s and text_width(s + "…", size, mono=mono) > width:
+        s = s[:-1]
+    return s + "…"
+
+
+def fmt_day(d):
+    month = ctx.text["months"][d.month - 1]
+    return f"{month} {d.day}" if ctx.text is STRINGS["en"] else f"{d.day} {month}"
+
+
+def fmt_date(iso):
+    return fmt_day(dt.datetime.fromisoformat(iso.replace("Z", "+00:00")))
+
+
+def fmt_full(d):
+    return f"{fmt_day(d)}, {d.year}" if ctx.text is STRINGS["en"] else f"{fmt_day(d)} {d.year}"
+
+
+def t(x, y, s, size=13, cls="t1", weight=None, anchor=None, extra="", mono=False):
+    font = "m" if mono else "f"
+    attrs = f'x="{x}" y="{y}" font-size="{size}" class="{font} {cls}"'
+    if weight:
+        attrs += f' font-weight="{weight}"'
+    if anchor:
+        attrs += f' text-anchor="{anchor}"'
+    return f"<text {attrs} {extra}>{esc(s)}</text>"
+
+
+def svg(w, h, title, body, defs=""):
+    if ctx.theme == "crt":
+        defs += (
+            '<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4" result="b"/>'
+            '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+            '<pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" fill-opacity=".35"/></pattern>'
+            '<radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/>'
+            '<stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>'
+        )
+        fw, fh = w - 2 * M, h - 2 * M
+        body = (f'<g filter="url(#glow)">{body}</g><g clip-path="url(#fc)" pointer-events="none">'
+                f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" fill="url(#scan)"/>'
+                f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" fill="url(#vig)"/></g>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
+        f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>{style()}'
+        f"<defs>{defs}</defs>{body}</svg>\n"
+    )
+
+
+def code(x, y, parts, size=14, weight="700"):
+    """One line of syntax-colored monospace text: parts is a list of (text, css class)."""
+    spans = "".join(f'<tspan class="{cls}">{esc(text)}</tspan>' for text, cls in parts)
+    return f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" class="m" xml:space="preserve">{spans}</text>'
+
+
+def bevel(x, y, w, h, raised=True):
+    """Classic 3D edge: light top-left and dark bottom-right (raised), or the reverse (sunken)."""
+    r = lambda rx, ry, rw, rh, c: f'<rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" class="{c}"/>'
+    if raised:
+        return (r(x, y, w, 1, "hi") + r(x, y, 1, h, "hi") + r(x, y + h - 1, w, 1, "dk") + r(x + w - 1, y, 1, h, "dk")
+                + r(x + 1, y + h - 2, w - 2, 1, "sh") + r(x + w - 2, y + 1, 1, h - 2, "sh"))
+    return (r(x, y, w, 1, "sh") + r(x, y, 1, h, "sh") + r(x + 1, y + 1, w - 2, 1, "dk") + r(x + 1, y + 1, 1, h - 2, "dk")
+            + r(x, y + h - 1, w, 1, "hi") + r(x + w - 1, y, 1, h, "hi"))
+
+
+def layout_chips(labels, x0, max_x, size=12, pad=9, gap=6, quoted=False):
+    """quoted: the editor theme shows stack items as "strings", two characters wider."""
+    x, row, out = x0, 0, []
+    for label in labels:
+        w = text_width(label, size) * 0.95 + 2 * pad + (14 if quoted else 0)
+        if x + w > max_x and x > x0:
+            row += 1
+            x = x0
+        out.append((label, x, row, w))
+        x += w + gap
+    return out, row + 1
+
+
+def draw_chips(items, y0, h=24, row_gap=6, size=12, pill=False, tcls="t1"):
+    parts = []
+    rx = {"terminal": 4, "editor": 3, "classic": 0, "win11": 4, "macos": h / 2, "ide": 4, "vim": 2,
+          "notebook": 3, "handheld": 0, "crt": 0, "browser": 6, "sql": 0, "git": 4}[ctx.theme]
+    for label, x, row, w in items:
+        y = y0 + row * (h + row_gap)
+        text, cls_text = label, tcls
+        if ctx.theme == "classic":  # raised buttons
+            parts.append(f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{h}" class="chip"/>' + bevel(round(x), y, round(w), h))
+            cls_text = "t1"
+        else:
+            parts.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{rx}" class="{"pill" if pill else "chip"}" stroke-width="1"/>')
+            if codey() and not pill:
+                text, cls_text = f'"{label}"', "str"
+        parts.append(t(f"{x + w / 2:.1f}", y + h / 2 + 4.2, text, size, cls_text,
+                       "600" if pill else None, anchor="middle", mono=(codey() and not pill) or ctx.theme in ("vim", "crt", "sql")))
+    return "".join(parts)
+
+
+def tile(x, y, w, h):
+    """Background of a stat tile."""
+    if ctx.theme == "classic":
+        return f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{h}" class="tile"/>' + bevel(round(x), y, round(w), h, raised=False)
+    rx = {"terminal": 6, "editor": 3, "win11": 6, "macos": 10, "ide": 6, "vim": 2, "notebook": 3, "handheld": 0, "crt": 3,
+          "browser": 8, "sql": 0, "git": 6}[ctx.theme]
+    sw = 2 if ctx.theme == "handheld" else 1
+    return f'<rect x="{x + 0.5:.1f}" y="{y + 0.5}" width="{w:.1f}" height="{h}" rx="{rx}" class="tile" stroke-width="{sw}"/>'
+
+
+def bar(x, y, w, h, frac, cls=None, color=None):
+    """Progress bar: segmented blocks (terminal, classic, retro), flat (editor, vim, notebook) or rounded."""
+    frac = min(1, max(frac, 0.03))
+    fill = f'class="{cls}"' if cls else f'fill="{color}"'
+    if ctx.theme in ("terminal", "classic", "git") or retro():
+        inner = ""
+        if ctx.theme == "classic":  # sunken white trough, blocks inside
+            inner = f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" class="track"/>' + bevel(round(x), y, round(w), h, raised=False)
+            x, y, w, h = x + 2, y + 2, w - 4, h - 4
+        n, gap = 20 if ctx.theme == "classic" else 24, 2
+        seg = (w - gap * (n - 1)) / n
+        on = max(1, round(frac * n))
+        return inner + "".join(
+            f'<rect x="{x + i * (seg + gap):.1f}" y="{y}" width="{seg:.1f}" height="{h}" rx="{1 if term() else 0}" '
+            + (fill if i < on else ('fill="none"' if ctx.theme == "classic" else 'class="track"')) + "/>"
+            for i in range(n)
+        )
+    r = 0 if ctx.theme == "sql" else 1 if ctx.theme in ("editor", "vim", "notebook") else h / 2
+    return (
+        f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{r}" class="track"/>'
+        f'<rect x="{x:.1f}" y="{y}" width="{w * frac:.1f}" height="{h}" rx="{r}" {fill}/>'
+    )
+
+
+def donut(cx, cy, r, frac, color):
+    c = 2 * math.pi * r
+    return (
+        f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke-width="6" class="trk"/>'
+        f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" stroke-width="6" '
+        f'stroke-linecap="{"butt" if ctx.theme in ("terminal", "editor", "classic", "vim", "sql", "git") or retro() else "round"}" '
+        f'stroke-dasharray="{c * frac:.1f} {c:.1f}" transform="rotate(-90 {cx} {cy})"/>'
+        + t(cx, cy + 3.8, f"{frac * 100:.0f}%", 10.5, "t1", "700", "middle")
+    )
+
+
+# ───────────────────────── profilestudio/badge.py ─────────────────────────
+# The "made with" badge that closes README.md.
+
+GENERATOR_URL = "https://github.com/ProfileStudio/ProfileStudio"
+BADGE_NAME = "ProfileStudio"
+
+
+def build_badge():
+    """Small link back to the generator, drawn with the active theme's colors (light and dark)."""
+    lead = ctx.text["made_with"].upper() if retro() else ctx.text["made_with"]
+    name = BADGE_NAME.upper() if retro() else BADGE_NAME
+    size, h, rx = 11, 26, {"classic": 0, "handheld": 2, "notebook": 3}.get(ctx.theme, 6)
+    x = M + 30  # after the icon
+    lead_w = text_width(lead, size, mono=mono())
+    w = int(x + lead_w + 6 + text_width(name, size, bold=True, mono=mono()) + 12 + M)
+    fw, fh = w - 2 * M, h - 2 * M
+    defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{fw}" height="{fh}" rx="{rx}"/></clipPath>'
+    body = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>'
+    # mark: two stacked cards, the front one in the accent color
+    ix, iy = M + 9, M + 4
+    body += f'<rect x="{ix + 4}" y="{iy}" width="12" height="8" rx="{min(rx, 2)}" class="tile" stroke-width="1"/>'
+    body += f'<rect x="{ix}" y="{iy + 4}" width="12" height="8" rx="{min(rx, 2)}" class="ac"/>'
+    ty = h // 2 + 4
+    body += t(x, ty, lead, size, "t2", mono=mono())
+    body += t(x + lead_w + 6, ty, name, size, "t1", "700", mono=mono())
+    return svg(w, h, ctx.text["made_alt"], body, defs)
+
+
+# ───────────────────────── profilestudio/card.py ─────────────────────────
+# What a card is, and the helpers that place its image in README.md.
+
+class Card(NamedTuple):
+    """A card and its metadata. Each module in cards/ defines one, and registry.py lists it."""
+
+    id: str
+    name: str
+    build: Callable     # build(cfg, **data) -> {file name: svg}
+    readme: Callable    # readme(cfg) -> lines of README.md
+    section: str = ""   # STRINGS key of the heading it goes under; neighbors with the same one share it
+    data: tuple = ()    # keys of DATA (github.py): what build() receives besides cfg
+    options: dict = {}  # its profile.json keys, as JSON Schema; without a "default", the key is required
+
+
+def src(name):
+    """Image path with a content hash, so GitHub's image cache never shows an old card."""
+    digest = hashlib.sha1((ctx.assets / name).read_bytes()).hexdigest()[:8]
+    return f"assets/{name}?v={digest}"
+
+
+def image(name, alt, width="100%"):
+    return f'<img src="{src(name)}" width="{width}" alt="{esc(alt)}">'
+
+
+# ───────────────────────── profilestudio/window.py ─────────────────────────
+# The window of each theme: frame with title bar, and section headings.
+
+def short_hash(seed):
+    return hashlib.sha1(seed.encode()).hexdigest()[:7]
+
+
+def window_title(name, human, command=None):
+    """Title of a full-width card in each theme.
+
+    name: the card as a file, a tab or a table, such as "signal". human: its title in the profile's
+    language. command: what the terminal theme shows, when it is not the name.
+    """
+    if ctx.theme == "terminal":
+        return command or name
+    if ctx.theme == "editor":
+        return name + ".ts"
+    if ctx.theme == "ide":
+        return name.capitalize() + ".kt"
+    if ctx.theme == "vim":
+        return name + ".md"
+    if ctx.theme == "notebook":
+        return name + ".ipynb"
+    if ctx.theme == "browser":
+        return f"github.com/{ctx.login}?tab={name}"
+    if ctx.theme == "sql":
+        return f"{ctx.login}@db: {name}"
+    if ctx.theme == "git":
+        return "git log — " + name
+    if retro():
+        return human.upper()
+    return human
+
+
+def shell(w, h, title=""):
+    """Window frame of the active theme, with its title bar. Returns (defs, body)."""
+    fw, fh = w - 2 * M, h - 2 * M
+    rx = {"terminal": 10, "editor": 6, "classic": 0, "win11": 8, "macos": 10, "ide": 8, "vim": 6,
+          "notebook": 4, "handheld": 4, "crt": 18, "browser": 8, "sql": 8, "git": 8}[ctx.theme]
+    defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{fw}" height="{fh}" rx="{rx}"/></clipPath>'
+    frame = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>'
+    cy = M + BAR // 2
+    bar_bg = f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="{fw}" height="{BAR}" class="bar"/></g>'
+    bar_line = f'<line x1="{M}" y1="{M + BAR}.5" x2="{w - M}" y2="{M + BAR}.5" class="sep" stroke-width="1"/>'
+    lights = "".join(f'<circle cx="{M + 18 + i * 16}" cy="{cy}" r="5" class="k{i + 1}"/>' for i in range(3))
+
+    if ctx.theme in ("terminal", "macos"):
+        label = t(w // 2, cy + 4, title, 11.5 if term() else 12, "t2", None if term() else "600",
+                  anchor="middle", mono=term()) if title else ""
+        return defs, frame + bar_bg + bar_line + lights + label
+
+    if ctx.theme == "editor":
+        tab_w = text_width(title, 11.5, mono=True) + 44
+        body = frame + bar_bg + bar_line
+        body += f'<rect x="{M + 1}" y="{M + 1}" width="{tab_w:.0f}" height="{BAR}" class="tab"/>'
+        body += f'<rect x="{M + 1}" y="{M + 1}" width="{tab_w:.0f}" height="2" class="ac"/>'
+        body += t(M + 14, cy + 4, title, 11.5, "t1", mono=True) + t(M + tab_w - 14, cy + 4, "×", 12, "t2", anchor="end")
+        if w == W:  # line numbers in the gutter of full-width cards
+            for n, y in enumerate(range(M + BAR + 26, h - M - 8, 21), 1):
+                body += t(M + 24, y, str(n), 10, "ln", anchor="end", mono=True)
+        return defs, body
+
+    if ctx.theme == "browser":  # navigation buttons, address field with a padlock, menu
+        body = frame + bar_bg + bar_line
+        for i, glyph in enumerate(("←", "→", "↻")):
+            body += t(M + 16 + i * 20, cy + 4.5, glyph, 13, "t2", anchor="middle")
+        fx, fw2 = M + 72, w - M - 104
+        body += f'<rect x="{fx}.5" y="{cy - 10}.5" width="{fw2}" height="19" rx="9.5" class="field" stroke-width="1"/>'
+        body += (f'<rect x="{fx + 11}" y="{cy - 1}" width="8" height="6" rx="1" class="t2"/>'
+                 f'<path d="M{fx + 12.5} {cy - 1}v-2a2.5 2.5 0 0 1 5 0v2" fill="none" class="lk" stroke-width="1.4"/>')
+        body += t(fx + 26, cy + 4, fit(title, 11.5, fw2 - 40), 11.5, "t1")
+        body += t(w - M - 16, cy + 4.5, "⋮", 14, "t2", "700", anchor="middle")
+        return defs, body
+
+    if ctx.theme == "sql":  # database icon, connection, status
+        body = frame + bar_bg + bar_line
+        x0 = M + 14
+        body += (f'<path d="M{x0} {cy - 5}v10a6 2.4 0 0 0 12 0v-10" class="db" stroke-width="1.4"/>'
+                 f'<ellipse cx="{x0 + 6}" cy="{cy - 5}" rx="6" ry="2.4" class="db" stroke-width="1.4"/>')
+        status = w == W  # the narrow project cards keep only the dot
+        body += t(M + 34, cy + 4, fit(title, 11.5, w - 2 * M - (150 if status else 60), mono=True), 11.5, "t1", "600", mono=True)
+        dot_x = w - M - (92 if status else 18)
+        body += f'<circle cx="{dot_x}" cy="{cy}" r="3.5" class="d-prod"/>'
+        body += t(w - M - 82, cy + 4, "connected", 11, "t2", mono=True) if status else ""
+        return defs, body
+
+    if ctx.theme == "git":  # branch, title, commit graph in the gutter
+        body = frame + bar_bg + bar_line
+        body += t(M + 14, cy + 4, "⎇ main", 11.5, "ac", "700", mono=True)
+        body += t(w // 2, cy + 4, title, 11.5, "t2", anchor="middle", mono=True)
+        y1, y2 = M + BAR + 10, h - M - 10
+        if w == W:
+            a, b = M + 16, M + 30
+            yb, ym = M + BAR + 70, h - M - 46
+            body += f'<line x1="{a}" y1="{y1}" x2="{a}" y2="{y2}" class="l1" stroke-width="2"/>'
+            if ym - yb > 50:
+                body += (f'<path d="M{a} {yb}c0 12 {b - a} 8 {b - a} 22V{ym - 22}c0 14 {a - b} 10 {a - b} 22" '
+                         'class="l2" stroke-width="2"/>')
+                body += "".join(f'<circle cx="{b}" cy="{y}" r="3.5" class="dot l2" stroke-width="2"/>'
+                                for y in range(yb + 44, ym - 22, 52))
+            body += f'<circle cx="{a}" cy="{M + PX + 36 - M}" r="4.5" class="ac"/>'
+            body += "".join(f'<circle cx="{a}" cy="{y}" r="3.5" class="dot l1" stroke-width="2"/>'
+                            for y in range(M + PX + 90 - M, y2 - 6, 60))
+        else:
+            a = M + 11
+            body += f'<line x1="{a}" y1="{y1}" x2="{a}" y2="{y2}" class="l1" stroke-width="2"/>'
+            body += f'<circle cx="{a}" cy="{M + BAR + 28}" r="4" class="ac"/>'
+        return defs, body
+
+    if ctx.theme == "ide":  # main toolbar: project, branch, run, window buttons; tool window strip
+        body = frame + bar_bg + bar_line
+        initials = "".join(word[0] for word in title.split()[:2]).upper() or "P"
+        body += f'<rect x="{M + 12}" y="{cy - 8}" width="16" height="16" rx="4" class="ac"/>'
+        body += t(M + 20, cy + 3.5, initials, 8, "mt", "700", anchor="middle")
+        body += t(M + 36, cy + 4, title, 12, "t1", "600")
+        body += t(M + 44 + text_width(title, 12, bold=True), cy + 4, "⎇ main", 11.5, "t2")
+        body += f'<path d="M{w - M - 152} {cy - 5}l8 5-8 5z" class="d-prod"/>'
+        for i, glyph in enumerate(("✕", "▢", "—")):
+            body += t(w - M - 18 - i * 36, cy + 4, glyph, 11, "t2", anchor="middle")
+        if w == W:
+            body += (f'<g clip-path="url(#fc)"><rect x="{M}" y="{M + BAR + 1}" width="26" height="{fh - BAR - 1}" class="strip"/></g>'
+                     f'<line x1="{M + 26}.5" y1="{M + BAR + 1}" x2="{M + 26}.5" y2="{h - M}" class="sep" stroke-width="1"/>')
+            for i in range(3):
+                body += f'<rect x="{M + 7}" y="{M + BAR + 12 + i * 26}" width="12" height="12" rx="3" class="icon" stroke-width="1.3"/>'
+        return defs, body
+
+    if ctx.theme == "vim":  # status line on top: mode, file name, encoding; relative line numbers
+        body = frame + bar_bg + bar_line
+        body += (f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="74" height="{BAR}" class="ac"/></g>'
+                 + t(M + 37, cy + 4, "NORMAL", 11, "mt", "700", anchor="middle", mono=True))
+        body += t(M + 86, cy + 4, title, 11.5, "t1", "600", mono=True)
+        body += t(w - M - 12, cy + 4, "utf-8 · unix", 11, "t2", anchor="end", mono=True)
+        if w == W:
+            cur = 3
+            for n, y in enumerate(range(M + BAR + 26, h - M - 8, 21), 1):
+                num, cls = (str(n), "ac") if n == cur else (str(abs(n - cur)), "ln")
+                body += t(M + 26, y, num, 10, cls, "700" if n == cur else None, anchor="end", mono=True)
+        return defs, body
+
+    if ctx.theme == "notebook":  # file name, toolbar glyphs, kernel status
+        body = frame + bar_bg + bar_line
+        body += t(M + 14, cy + 4, title, 11.5, "t1", "600", mono=True)
+        x = M + 26 + text_width(title, 11.5, mono=True)
+        for glyph in ("+", "✂", "⧉", "▶", "■", "↻") if w == W else ():
+            body += t(x, cy + 4, glyph, 12, "t2", anchor="middle")
+            x += 22
+        body += t(w - M - 30, cy + 4, "Python 3", 11, "t2", anchor="end")
+        body += f'<circle cx="{w - M - 18}" cy="{cy}" r="5" fill="none" class="sep" stroke-width="1.6"/>'
+        return defs, body
+
+    if ctx.theme == "handheld":  # dark screen label, power light and two buttons
+        body = frame.replace('stroke-width="1"', 'stroke-width="2"')
+        body += f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="{fw}" height="{BAR}" class="bar"/></g>'
+        body += f'<rect x="{M + 12}" y="{cy - 4}" width="8" height="8" class="mt"/>'
+        body += t(M + 30, cy + 4, title, 11, "mt", "700", mono=True, extra='letter-spacing="1.5"')
+        for i, glyph in enumerate(("A", "B")):
+            bx = w - M - 20 - i * 24
+            body += f'<circle cx="{bx}" cy="{cy}" r="8" class="mt"/>' + t(bx, cy + 3.5, glyph, 9, "t1", "700", anchor="middle", mono=True)
+        return defs, body
+
+    if ctx.theme == "crt":  # screen label and a terminal number
+        body = frame + bar_line
+        body += t(M + 18, cy + 5, "▌" + title, 14, "ac", "700", mono=True, extra='letter-spacing="1"')
+        body += t(w - M - 18, cy + 5, "TTY1", 14, "t2", anchor="end", mono=True)
+        return defs, body
+
+    if ctx.theme == "classic":
+        defs += '<linearGradient id="tb" x1="0" x2="1"><stop offset="0" class="tb1"/><stop offset="1" class="tb2"/></linearGradient>'
+        body = f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" class="frame"/>' + bevel(M, M, fw, fh)
+        body += f'<rect x="{M + 3}" y="{M + 3}" width="{fw - 6}" height="20" fill="url(#tb)"/>'
+        body += t(M + 9, M + 17, title, 12, "tbt", "700")
+        for i, glyph in enumerate(("×", "□", "_")):
+            bx = w - M - 5 - 16 - i * 16 - (2 if i else 0)
+            body += f'<rect x="{bx}" y="{M + 6}" width="16" height="14" class="frame"/>' + bevel(bx, M + 6, 16, 14)
+            body += t(bx + 8, M + 17, glyph, 11, "t1", "700", anchor="middle")
+        return defs, body
+
+    # win11
+    body = frame + f'<rect x="{M + 14}" y="{cy - 7}" width="14" height="14" rx="3" class="ac"/>'
+    body += t(M + 38, cy + 4, title, 12, "t1") if title else ""
+    for i, glyph in enumerate(("✕", "▢", "—")):
+        body += t(w - M - 24 - i * 44, cy + 4, glyph, 11, "t2", anchor="middle")
+    return defs, body
+
+
+def titles(top, title, subtitle, cmd, ident, name, cell):
+    """Section heading of a full-width card.
+
+    cmd: the shell command (terminal). ident: the function name (editor, ide, notebook). name: the
+    table (sql), the same as in window_title(). cell: the number of the cell (notebook).
+    """
+    if term():
+        return (
+            t(IX, top + 40, "$", 14, "ac", "700", mono=True)
+            + t(IX + 18, top + 40, cmd, 14, "t1", "700", mono=True)
+            + t(IX, top + 62, f"# {title} · {subtitle}", 12, "t2", mono=True)
+        )
+    if ctx.theme == "editor":
+        return (
+            code(IX, top + 40, [("export function ", "kw"), (ident, "fn"), ("() {", "t1")])
+            + t(IX, top + 62, f"// {title} · {subtitle}", 12, "cm", mono=True)
+        )
+    if ctx.theme == "browser":
+        tw = len(title) * 22 * 0.54  # the box hugs the text, so a closer estimate than text_width
+        tip = f"h2.title  {tw:.0f}×30"
+        tip_w = text_width(tip, 10.5, mono=True) + 12
+        return (
+            f'<rect x="{IX - 5}.5" y="{top + 15}.5" width="{tw + 10:.0f}" height="30" rx="2" class="insp" stroke-width="1" stroke-dasharray="3 2"/>'
+            + t(IX, top + 38, title, 22, "t1", "700")
+            + f'<rect x="{IX + tw + 14:.0f}" y="{top + 20}" width="{tip_w:.0f}" height="20" rx="3" class="tip"/>'
+            + t(IX + tw + 20, top + 34, tip, 10.5, "tipt", mono=True)
+            + t(IX, top + 62, subtitle, 12.5, "t2", "600")
+        )
+    if ctx.theme == "sql":
+        return (
+            code(IX, top + 40, [("db> ", "ac"), ("SELECT * FROM ", "kw"), (name, "t1"), (";", "t2")])
+            + t(IX, top + 62, f"-- {title} · {subtitle}", 12, "cm", mono=True)
+        )
+    if ctx.theme == "git":
+        return (
+            code(IX, top + 40, [(short_hash(ident) + " ", "hash"), ("(", "ref"), ("HEAD -> ", "head"), ("main", "br"),
+                                (") ", "ref"), (title, "t1")], 14)
+            + t(IX, top + 62, subtitle, 12, "t2", mono=True)
+        )
+    if ctx.theme == "ide":
+        return (
+            code(IX, top + 40, [("fun ", "kw"), (ident, "fn"), ("() {", "t1")])
+            + t(IX, top + 62, f"// {title} · {subtitle}", 12, "cm", mono=True)
+        )
+    if ctx.theme == "vim":
+        return (
+            t(IX, top + 40, "##", 14, "ac", "700", mono=True) + t(IX + 26, top + 40, title, 14, "t1", "700", mono=True)
+            + t(IX, top + 62, f"> {subtitle}", 12, "t2", mono=True)
+        )
+    if ctx.theme == "notebook":
+        cx = IX + 44
+        return (
+            f'<rect x="{IX - 14}" y="{top + 21}" width="3" height="50" class="sel"/>'
+            + t(IX, top + 40, f"[{cell}]:", 12, "t2", mono=True)
+            + f'<rect x="{cx}.5" y="{top + 23}.5" width="{W - IX - cx - 1}" height="25" rx="2" class="cell" stroke-width="1"/>'
+            + code(cx + 10, top + 40, [("profile", "t1"), (".", "t1"), (ident, "fn"), ("()", "t1")], 12.5, "400")
+            + t(IX, top + 66, f"[{cell}]:", 12, "op", mono=True)
+            + t(cx + 10, top + 66, f"{title} · {subtitle}", 12.5, "t2", "600")
+        )
+    if retro():
+        return (
+            t(IX, top + 40, ("▶ " if ctx.theme == "handheld" else "> ") + title.upper(), 15 if ctx.theme == "handheld" else 17,
+              "ac", "700", mono=True, extra='letter-spacing="1"')
+            + t(IX, top + 62, subtitle, 12 if ctx.theme == "handheld" else 15, "t2", mono=True)
+        )
+    if ctx.theme == "classic":
+        return t(IX, top + 40, title, 16, "t1", "700") + t(IX, top + 60, subtitle, 12, "t2")
+    weight = "600" if ctx.theme == "win11" else "700"
+    return t(IX, top + 38, title, 22, "t1", weight) + t(IX, top + 60, subtitle, 12.5, "t2", "600")
+
+
+# ───────────────────────── profilestudio/cards/header.py ─────────────────────────
+# Header: name, role, bio and pills, with an image or an info panel on the right.
+
+def image_info(raw):
+    """(mime, width, height) of a JPEG, PNG or WebP, read from its header without dependencies."""
+    if raw[:3] == b"\xff\xd8\xff":
+        i = 2
+        while i < len(raw):
+            marker = raw[i + 1]
+            length = int.from_bytes(raw[i + 2:i + 4], "big")
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                return "image/jpeg", int.from_bytes(raw[i + 7:i + 9], "big"), int.from_bytes(raw[i + 5:i + 7], "big")
+            i += 2 + length
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png", int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        chunk = raw[12:16]
+        if chunk == b"VP8X":
+            return "image/webp", 1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little")
+        if chunk == b"VP8L":
+            bits = int.from_bytes(raw[21:25], "little")
+            return "image/webp", (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+        if chunk == b"VP8 ":
+            return "image/webp", int.from_bytes(raw[26:28], "little") & 0x3FFF, int.from_bytes(raw[28:30], "little") & 0x3FFF
+    raise ValueError("portrait must be a JPEG, PNG or WebP file")
+
+
+def header_title(cfg):
+    name, handle = cfg["name"], ctx.login
+    if ctx.theme == "crt":
+        return name.upper()
+    return {"terminal": f"{handle.lower()}@{ctx.host}: ~", "editor": "README.md", "vim": "README.md",
+            "notebook": "profile.ipynb", "ide": handle.lower(), "browser": f"github.com/{handle}",
+            "sql": f"{handle}@db: profile", "git": "git log — profile", "handheld": "PLAYER 1",
+            "classic": f"{ctx.text['about']} {name}"}.get(ctx.theme, name)
+
+
+def build_header(cfg):
     """Text on the left; on the right an illustration (portrait) or a neofetch-style panel (fetch).
 
     A JPEG portrait fills the right side and fades into the window. A PNG or WebP keeps its
     transparency and is drawn as a cutout standing on the bottom edge, so it suits both themes.
     """
-    top = PX
-    portrait, fetch = cfg.get("portrait"), cfg.get("fetch") or []
+    top, handle = PX, ctx.login
+    portrait, fetch = cfg["portrait"], cfg["fetch"] or []
     pic, cutout, anim = None, False, None
     if portrait:
-        raw = (ROOT / portrait).read_bytes()
+        raw = (ctx.root / portrait).read_bytes()
         mime, pw, phh = image_info(raw)
-        if cfg.get("portrait_frames"):  # sprite sheet from scripts/frames.py: one frame is the visible size
-            anim = json.loads((ROOT / cfg["portrait_frames"]).read_text(encoding="utf-8-sig"))
+        if cfg["portrait_frames"]:  # sprite sheet from scripts/frames.py: one frame is the visible size
+            anim = json.loads((ctx.root / cfg["portrait_frames"]).read_text(encoding="utf-8-sig"))
             pw, phh = anim["frame_w"], anim["frame_h"]
         pic, cutout = (raw, mime, pw, phh), mime != "image/jpeg"
     if cutout:
-        side_w = cfg.get("portrait_width", 380)
+        side_w = cfg["portrait_width"]
         box_x = W - M - 12 - side_w
         text_w = box_x - 12 - IX
     else:
@@ -1159,12 +1307,10 @@ def build_header(cfg, handle):
     if fetch:
         ph = max(ph, 52 + len(fetch) * 21 + 36)
     h = top + ph + 16 + M
-    header_title = {"terminal": f"{handle.lower()}@{HOST}: ~", "classic": f"{S['about']} {cfg['name']}",
-                    "ide": handle.lower(), "handheld": "PLAYER 1", "browser": f"github.com/{handle}"}.get(THEME, cfg["name"])
-    defs, body = shell(W, h, title=wtitle("header", header_title))
+    defs, body = shell(W, h, title=header_title(cfg))
     recolor = ""
     if pic and retro():  # luminance mapped to the theme's palette
-        if THEME == "handheld":
+        if ctx.theme == "handheld":
             chan = list(zip(*[[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in HANDHELD]))
             funcs = "".join(f'<feFunc{ch} type="discrete" tableValues="{" ".join(f"{v:.3f}" for v in chan[k])}"/>'
                             for k, ch in enumerate("RGB"))
@@ -1227,7 +1373,7 @@ def build_header(cfg, handle):
     elif fetch:
         fx = box_x + 6
         body += f'<line x1="{box_x - 14}" y1="{top + 26}" x2="{box_x - 14}" y2="{top + ph - 18}" class="sep" stroke-width="1"/>'
-        body += t(fx, top + 40, f"{handle.lower()}@{HOST}", 13, "ac", "700", mono=True)
+        body += t(fx, top + 40, f"{handle.lower()}@{ctx.host}", 13, "ac", "700", mono=True)
         body += t(fx, top + 56, "─" * 22, 11, "t2", mono=True)
         for i, (key, value) in enumerate(fetch):
             y = top + 80 + i * 21
@@ -1241,64 +1387,149 @@ def build_header(cfg, handle):
         cursor_x = IX + text_width(cfg["name"], name_size, mono=True) * 0.92 + 8
         body += f'<rect x="{cursor_x:.0f}" y="{top + 58}" width="16" height="32" class="ac" fill-opacity=".85"/>'
         body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
-    elif THEME == "editor":
+    elif ctx.theme == "editor":
         body += t(IX, top + 40, "// whoami", 13, "cm", mono=True)
         body += t(IX, top + 86, cfg["name"], 36, "fn", "700", mono=True)
         body += t(IX, top + 112, f'"{cfg["role"]}"', 14, "str", mono=True)
-    elif THEME == "browser":
+    elif ctx.theme == "browser":
         body += t(IX, top + 40, "@" + handle.lower(), 12.5, "t2", "600")
         nw = len(cfg["name"]) * 36 * 0.54
         body += f'<rect x="{IX - 5}.5" y="{top + 53}.5" width="{nw + 10:.0f}" height="40" rx="2" class="insp" stroke-width="1" stroke-dasharray="3 2"/>'
         body += t(IX, top + 84, cfg["name"], 36, "t1", "700")
         body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
-    elif THEME == "sql":
+    elif ctx.theme == "sql":
         body += code(IX, top + 40, [("db> ", "ac"), ("SELECT ", "kw"), ("name, role ", "t1"), ("FROM ", "kw"), ("me;", "t1")], 13)
         body += t(IX, top + 86, cfg["name"], name_size - 2, "ac", "800", mono=True)
         body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
-    elif THEME == "git":
+    elif ctx.theme == "git":
         body += code(IX, top + 40, [("commit ", "t2"), (short_hash(handle), "hash"), (" (", "ref"), ("HEAD -> ", "head"), ("main", "br"), (")", "ref")], 13)
         body += t(IX, top + 86, cfg["name"], name_size - 2, "ac", "800", mono=True)
         body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
-    elif THEME == "ide":
+    elif ctx.theme == "ide":
         body += t(IX, top + 40, "/** whoami */", 13, "cm", mono=True)
         body += t(IX, top + 86, cfg["name"], 36, "fn", "700", mono=True)
         body += t(IX, top + 112, f'"{cfg["role"]}"', 14, "str", mono=True)
-    elif THEME == "vim":
+    elif ctx.theme == "vim":
         body += t(IX, top + 40, ":e README.md", 13, "t2", "700", mono=True)
         body += t(IX, top + 86, cfg["name"], name_size, "ac", "800", mono=True)
         body += f'<rect x="{IX}" y="{top + 98}" width="9" height="18" class="ac" fill-opacity=".85"/>'
         body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
-    elif THEME == "notebook":
+    elif ctx.theme == "notebook":
         body += t(IX, top + 40, "[*]:", 12.5, "t2", mono=True) + t(IX + 40, top + 40, "%whoami", 12.5, "kw", "700", mono=True)
         body += t(IX, top + 84, cfg["name"], 36, "t1", "700")
         body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
-    elif THEME == "handheld":
+    elif ctx.theme == "handheld":
         body += t(IX, top + 40, "▶ START", 12.5, "t2", "700", mono=True, extra='letter-spacing="2"')
         body += t(IX, top + 84, cfg["name"], 32, "t1", "800", mono=True)
         body += t(IX, top + 110, cfg["role"], 14, "ac", "700", mono=True)
-    elif THEME == "crt":
+    elif ctx.theme == "crt":
         body += t(IX, top + 40, "READY.", 16, "t2", mono=True)
         # the cursor is a tspan, so it follows the name whatever font the viewer has
         name = t(IX, top + 86, cfg["name"], 40, "ac", "700", mono=True)
         body += name[:-7] + ('<tspan>█<animate attributeName="opacity" values="1;1;0;0" dur="1.1s" '
                              'repeatCount="indefinite"/></tspan></text>')
         body += t(IX, top + 112, cfg["role"], 17, "t1", mono=True)
-    elif THEME == "classic":
+    elif ctx.theme == "classic":
         body += t(IX, top + 82, cfg["name"], 32, "t1", "700")
         body += t(IX, top + 110, cfg["role"], 15, "ac", "700")
     else:  # win11, macos
         body += t(IX, top + 40, "@" + handle.lower(), 12.5, "t2", "600")
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "600" if THEME == "win11" else "700")
+        body += t(IX, top + 84, cfg["name"], 36, "t1", "600" if ctx.theme == "win11" else "700")
         body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
     for i, line in enumerate(bio):
-        body += t(IX, top + 140 + i * 19, line, 14 if THEME == "crt" else 13, "t1" if THEME in ("classic", "handheld", "crt") else "t2",
-                  mono=THEME in ("vim", "crt", "sql"))
+        body += t(IX, top + 140 + i * 19, line, 14 if ctx.theme == "crt" else 13, "t1" if ctx.theme in ("classic", "handheld", "crt") else "t2",
+                  mono=ctx.theme in ("vim", "crt", "sql"))
     body += draw_chips(pills, pills_y + 2, h=28, row_gap=6, size=12.5, pill=True, tcls="ac")
-    return svg(W, h, f"{cfg['name']}: {cfg['role']}", body, defs)
+    return {"header.svg": svg(W, h, f"{cfg['name']}: {cfg['role']}", body, defs)}
 
 
-OY = 0  # vertical offset of project content (room for the title bar)
-HOST = "github"  # host in the terminal title bar; a distro accent sets its own
+def header_readme(cfg):
+    return [image("header.svg", f"{cfg['name']}: {cfg['role']}. {cfg['bio']}")]
+
+
+HEADER_CARD = Card(
+    id="header",
+    name="Header",
+    build=build_header,
+    readme=header_readme,
+    options={
+        "name": {"type": "string", "description": "Display name."},
+        "role": {"type": "string", "description": "One line under the name."},
+        "bio": {"type": "string", "description": "Two or three short sentences, about 180 characters."},
+        "pills": {"type": "array", "items": {"type": "string"}, "description": "4 to 6 short tags under the bio."},
+        "portrait": {"type": "string", "default": None,
+                     "description": "Image for the right side: a path from the root of the repository."},
+        "portrait_frames": {"type": "string", "default": None,
+                            "description": "JSON of scripts/frames.py: animates the portrait, a sprite sheet."},
+        "portrait_width": {"type": "number", "default": 380, "description": "Width in px of a transparent portrait."},
+        "fetch": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "default": [],
+                  "description": "[key, value] rows of the info panel, used without a portrait."},
+    },
+)
+
+
+# ───────────────────────── profilestudio/cards/signal.py ─────────────────────────
+# Profile signal: four numbers from GitHub, each on its tile.
+
+TILE_COLORS = ("c-blue", "c-cyan", "c-purple", "c-green")
+
+
+def milestone(v):
+    for m in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000):
+        if v <= m:
+            return m
+    return v
+
+
+def build_signal(cfg, metrics):
+    metrics = dict(metrics, production=sum(1 for p in cfg["projects"] if p["kind"] == "prod"))
+    tiles = [(ctx.text[f"tile_{k}"], metrics[k], TILE_COLORS[i]) for i, k in enumerate(cfg["tiles"])]
+    top, ph = PX, 218
+    h = top + ph + 16 + M
+    defs, body = shell(W, h, title=window_title("signal", ctx.text["sig_title"], "profile — signal"))
+    body += titles(top, ctx.text["sig_title"], ctx.text["sig_sub"], ctx.text["sig_cmd"],
+                   ident="profileSignal", name="signal", cell=1)
+    gap = 14
+    tw = (IW - 3 * gap) / 4
+    for i, (label, value, color) in enumerate(tiles):
+        x, y = IX + i * (tw + gap), top + 78
+        body += tile(x, y, tw, 104)
+        body += t(x + 18, y + 28, label.upper(), 10.5 if retro() else 11, "t2", "700",
+                  extra=f'letter-spacing="{0.4 if mono() else 1}"', mono=mono())
+        weight = "700" if ctx.theme in ("win11", "macos") else "800"
+        body += t(x + 18, y + 70, str(value), 36, color, weight, mono=mono())
+        body += bar(x + 18, y + 84, tw - 36, 8, value / milestone(value), cls=color)
+    updated = f"{ctx.text['updated']} {fmt_full(ctx.today)}"
+    if ctx.theme == "sql":
+        updated = f"{len(tiles)} rows in set (0.01 sec) · {updated}"
+    body += t(W - IX, top + ph - 10, updated, 10.5, "t2", anchor="end", mono=mono())
+    title = f"{ctx.text['sig_title']}: " + ", ".join(f"{v} {k}" for k, v, _ in tiles)
+    return {"profile-signal.svg": svg(W, h, title, body, defs)}
+
+
+def signal_readme(cfg):
+    return [image("profile-signal.svg", ctx.text["sig_title"])]
+
+
+SIGNAL_CARD = Card(
+    id="signal",
+    name="Profile signal",
+    build=build_signal,
+    readme=signal_readme,
+    data=("metrics",),
+    options={
+        "tiles": {"type": "array", "maxItems": 4,
+                  "items": {"enum": ["repos", "contributions", "prs", "stars", "followers", "production"]},
+                  "default": ["repos", "contributions", "prs", "production"],
+                  "description": "The four numbers. production counts the projects whose kind is prod."},
+    },
+)
+
+
+# ───────────────────────── profilestudio/cards/projects.py ─────────────────────────
+# Selected work: one narrow card per featured project, drawn in pairs.
+
+OY = BAR - 4  # vertical offset of the content: room for the title bar
 
 
 def project_layout(p, inner):
@@ -1313,11 +1544,20 @@ def card_height(max_lines, max_rows):
     return sep_y + 24 + 12 + 6 + M + 4
 
 
+def project_title(p):
+    if ctx.theme == "browser":
+        return "github.com/" + p["repo"]
+    repo = p["repo"].split("/")[1]
+    return {"terminal": "~/" + repo, "editor": repo + "/README.md", "ide": repo, "vim": repo + "/README.md",
+            "notebook": repo + ".ipynb", "sql": f"{ctx.login}@db: {repo}", "git": "git log — " + repo,
+            "handheld": repo.upper(), "crt": repo.upper()}.get(ctx.theme, p["title"])
+
+
 def build_project(p, info, layout):
     desc_lines, chips, max_lines, chip_rows, h = layout
     pad = M + 22
     y0 = M + OY
-    defs, body = shell(CARD_W, h, title=wtitle("project", p["title"], p["repo"] if THEME == "browser" else p["repo"].split("/")[1]))
+    defs, body = shell(CARD_W, h, title=project_title(p))
     body += t(pad, y0 + 32, p["label"], 10.5, "ac", "700", extra='letter-spacing="1.2"')
     body += t(pad, y0 + 60, p["title"], 19, "fn" if codey() else "t1", "700", mono=mono())
     body += t(pad, y0 + 79, p["repo"], 11.5, "t2", mono=True)
@@ -1349,35 +1589,77 @@ def build_project(p, info, layout):
     return svg(CARD_W, h, title, body, defs)
 
 
-def build_profile_signal(tiles, today):
-    top, ph = PX, 218
-    h = top + ph + 16 + M
-    defs, body = shell(W, h, title=wtitle("sig", S["sig_title"]))
-    body += titles(top, S["sig_title"], S["sig_sub"], S["sig_cmd"], "profileSignal")
-    gap = 14
-    tw = (IW - 3 * gap) / 4
-    for i, (label, value, color) in enumerate(tiles):
-        x, y = IX + i * (tw + gap), top + 78
-        body += tile(x, y, tw, 104)
-        body += t(x + 18, y + 28, label.upper(), 10.5 if retro() else 11, "t2", "700",
-                  extra=f'letter-spacing="{0.4 if mono() else 1}"', mono=mono())
-        weight = "700" if THEME in ("win11", "macos") else "800"
-        body += t(x + 18, y + 70, str(value), 36, color, weight, mono=mono())
-        body += bar(x + 18, y + 84, tw - 36, 8, value / milestone(value), cls=color)
-    updated = f"{S['updated']} {fmt_full(today)}"
-    if THEME == "sql":
-        updated = f"{len(tiles)} rows in set (0.01 sec) · {updated}"
-    body += t(W - IX, top + ph - 10, updated, 10.5, "t2", anchor="end", mono=mono())
-    return svg(W, h, f"{S['sig_title']}: " + ", ".join(f"{v} {k}" for k, v, _ in tiles), body, defs)
+def build_projects(cfg, projects):
+    infos, layouts = {}, {}
+    inner = CARD_W - 2 * (M + 22)
+    for p in cfg["projects"]:
+        info = projects[p["repo"]]
+        x, bar_segs = M, []
+        for name, frac in lang_segments(info["languages"], cfg["languages_ignore"]):
+            w = (CARD_W - 2 * M) * frac
+            bar_segs.append((name, x, w))
+            x += w
+        infos[p["repo"]] = {"commits": info["commits"], "pushed_at": info["pushed_at"], "bar": bar_segs}
+        layouts[p["repo"]] = project_layout(p, inner)
+    max_lines = max(len(l[0]) for l in layouts.values())  # every card gets the height of the tallest
+    max_rows = max(l[2] for l in layouts.values())
+    card_h = card_height(max_lines, max_rows)
+
+    files = {}
+    for i, p in enumerate(cfg["projects"], 1):
+        desc, chips, _ = layouts[p["repo"]]
+        files[f"project-{i}.svg"] = build_project(p, infos[p["repo"]], (desc, chips, max_lines, max_rows, card_h))
+    return files
 
 
-def build_languages(segments, ignored):
-    top_n = segments[:6]
+def projects_readme(cfg):
+    out = []
+    for i, p in enumerate(cfg["projects"], 1):
+        picture = image(f"project-{i}.svg", f"{p['title']}: {p['desc']}", width="49.5%")
+        out.append(f'<a href="https://github.com/{p["repo"]}">{picture}</a>')
+    return out
+
+
+PROJECTS_CARD = Card(
+    id="projects",
+    name="Selected work",
+    build=build_projects,
+    readme=projects_readme,
+    section="h_work",
+    data=("projects",),
+    options={
+        "projects": {
+            "type": "array", "description": "Featured repositories, best with exactly 4.",
+            "items": {
+                "type": "object",
+                "required": ["repo", "title", "label", "desc", "stack", "status", "kind"],
+                "properties": {
+                    "repo": {"type": "string", "description": "owner/name; may belong to an organization."},
+                    "title": {"type": "string", "description": "Display name."},
+                    "label": {"type": "string", "description": "Small caps line above the title."},
+                    "desc": {"type": "string", "description": "About 150 characters."},
+                    "stack": {"type": "array", "items": {"type": "string"}, "description": "4 short items."},
+                    "status": {"type": "string", "description": "Footer line, under about 28 characters."},
+                    "kind": {"enum": ["prod", "proto"], "description": "Color of the status dot."},
+                },
+            },
+        },
+    },
+)
+
+
+# ───────────────────────── profilestudio/cards/languages.py ─────────────────────────
+# Language stack: the languages of the public repositories, weighted by code.
+
+def build_languages(cfg, languages):
+    top_n = lang_segments(languages, cfg["languages_ignore"])[:6]
+    ignored = [k for k in sorted(set(cfg["languages_ignore"])) if k in languages]
     top, ph = PX, 92 + (len(top_n) - 1) * 32 + 28
     h = top + ph + 16 + M
-    defs, body = shell(W, h, title=wtitle("lang", S["lang_title"]))
-    sub = S["lang_sub"] + (f" ({S['lang_excl']} {', '.join(ignored)})" if ignored else "")
-    body += titles(top, S["lang_title"], sub, S["lang_cmd"], "languageStack")
+    defs, body = shell(W, h, title=window_title("languages", ctx.text["lang_title"], "stack — languages"))
+    sub = ctx.text["lang_sub"] + (f" ({ctx.text['lang_excl']} {', '.join(ignored)})" if ignored else "")
+    body += titles(top, ctx.text["lang_title"], sub, ctx.text["lang_cmd"],
+                   ident="languageStack", name="languages", cell=2)
     bx = IX + 200
     for i, (name, frac) in enumerate(top_n):
         y = top + 92 + i * 32
@@ -1386,10 +1668,34 @@ def build_languages(segments, ignored):
         body += t(IX + 22, y, LANG_LABELS.get(name, name), 13.5, "t1", "700", mono=mono())
         body += t(IX + 168, y, f"{frac * 100:.0f}%", 13.5, "", "800", anchor="end", extra=f'fill="{color}"', mono=mono())
         body += bar(bx, y - 10, W - IX - bx, 9, frac, color=color)
-    return svg(W, h, f"{S['lang_title']}: " + ", ".join(f"{LANG_LABELS.get(n, n)} {f * 100:.0f}%" for n, f in top_n), body, defs)
+    title = f"{ctx.text['lang_title']}: " + ", ".join(f"{LANG_LABELS.get(n, n)} {f * 100:.0f}%" for n, f in top_n)
+    return {"languages.svg": svg(W, h, title, body, defs)}
 
 
-def build_toolkit(groups):
+def languages_readme(cfg):
+    return [image("languages.svg", ctx.text["lang_title"])]
+
+
+LANGUAGES_CARD = Card(
+    id="languages",
+    name="Language stack",
+    build=build_languages,
+    readme=languages_readme,
+    section="h_tools",
+    data=("languages",),
+    options={
+        "languages_ignore": {
+            "type": "array", "items": {"type": "string"}, "default": [],
+            "description": "Languages left out of this card and of the project bars. The card says which."},
+    },
+)
+
+
+# ───────────────────────── profilestudio/cards/toolkit.py ─────────────────────────
+# Toolkit: groups of tools as chips.
+
+def build_toolkit(cfg):
+    groups = cfg["toolkit"]
     label_w, x0, right = 128, IX, W - IX
     top = PX
     y = top + 84
@@ -1401,17 +1707,43 @@ def build_toolkit(groups):
         y += block_h + 18
     ph = y - 18 + 16 - top
     h = top + ph + 16 + M
-    defs, body = shell(W, h, title=wtitle("tool", S["tool_title"]))
-    body += titles(top, S["tool_title"], S["tool_sub"], S["tool_cmd"], "toolkit")
+    defs, body = shell(W, h, title=window_title("toolkit", ctx.text["tool_title"]))
+    body += titles(top, ctx.text["tool_title"], ctx.text["tool_sub"], ctx.text["tool_cmd"],
+                   ident="toolkit", name="toolkit", cell=3)
     for i, (label, chips, ytop, block_h) in enumerate(rows):
-        label_cls = {"classic": "t1", "editor": "ty", "ide": "ty"}.get(THEME, "ac")
+        label_cls = {"classic": "t1", "editor": "ty", "ide": "ty"}.get(ctx.theme, "ac")
         body += t(x0, ytop + 16, label, 12.5, label_cls, "700", mono=mono())
         body += draw_chips(chips, ytop)
         if i < len(rows) - 1:
             sy = ytop + block_h + 9
             body += f'<line x1="{x0}" y1="{sy}" x2="{right}" y2="{sy}" class="sep" stroke-width="1" stroke-opacity="0.7"/>'
-    return svg(W, h, f"{S['tool_title']}: " + "; ".join(f"{g['label']}: {', '.join(g['items'])}" for g in groups), body, defs)
+    title = f"{ctx.text['tool_title']}: " + "; ".join(f"{g['label']}: {', '.join(g['items'])}" for g in groups)
+    return {"toolkit.svg": svg(W, h, title, body, defs)}
 
+
+def toolkit_readme(cfg):
+    return [image("toolkit.svg", "; ".join(g["label"] + ": " + ", ".join(g["items"]) for g in cfg["toolkit"]))]
+
+
+TOOLKIT_CARD = Card(
+    id="toolkit",
+    name="Toolkit",
+    build=build_toolkit,
+    readme=toolkit_readme,
+    section="h_tools",
+    options={
+        "toolkit": {
+            "type": "array", "description": "4 to 6 groups of tools.",
+            "items": {"type": "object", "required": ["label", "items"],
+                      "properties": {"label": {"type": "string"},
+                                     "items": {"type": "array", "items": {"type": "string"}}}},
+        },
+    },
+)
+
+
+# ───────────────────────── profilestudio/cards/activity.py ─────────────────────────
+# Contribution activity: a year of contributions as a heatmap, with streaks.
 
 CELL_RX = {"terminal": 1.5, "editor": 1.5, "classic": 0, "vim": 1, "ide": 2, "handheld": 0, "crt": 0, "sql": 0, "git": 1.5}  # heatmap cell corners
 
@@ -1436,19 +1768,21 @@ def current_streak(counts):
     return n
 
 
-def build_consistency(weeks, total):
+def build_activity(cfg, calendar):
+    weeks, total = calendar["weeks"][-52:], calendar["totalContributions"]
     top, ph = PX, 258
     h = top + ph + 16 + M
-    defs, body = shell(W, h, title=wtitle("act", S["act_title"]))
+    defs, body = shell(W, h, title=window_title("activity", ctx.text["act_title"], "git log — activity"))
     counts = [d["contributionCount"] for w in weeks for d in w["contributionDays"]]
-    body += titles(top, S["act_title"], S["act_sub"].format(n=total), S["act_cmd"], "contributions")
+    body += titles(top, ctx.text["act_title"], ctx.text["act_sub"].format(n=total), ctx.text["act_cmd"],
+                   ident="contributions", name="activity", cell=4)
     mx = max(counts + [1])
     lx = W - IX
-    body += t(lx, top + 40, S["more"], 11.5, "t2", anchor="end")
+    body += t(lx, top + 40, ctx.text["more"], 11.5, "t2", anchor="end")
     for lv in range(4, -1, -1):
-        lx -= 14 + (len(S["more"]) * 7 if lv == 4 else 0)
-        body += f'<rect x="{lx}" y="{top + 31}" width="11" height="11" rx="{CELL_RX.get(THEME, 2.5)}" class="h{lv}"/>'
-    body += t(lx - 6, top + 40, S["less"], 11.5, "t2", anchor="end")
+        lx -= 14 + (len(ctx.text["more"]) * 7 if lv == 4 else 0)
+        body += f'<rect x="{lx}" y="{top + 31}" width="11" height="11" rx="{CELL_RX.get(ctx.theme, 2.5)}" class="h{lv}"/>'
+    body += t(lx - 6, top + 40, ctx.text["less"], 11.5, "t2", anchor="end")
     cell, gap, y0 = 11, 3, top + 82
     x0 = IX + (IW - (len(weeks) * (cell + gap) - gap)) // 2
     for ci, w in enumerate(weeks):
@@ -1456,7 +1790,7 @@ def build_consistency(weeks, total):
             row = (dt.date.fromisoformat(d["date"]).weekday() + 1) % 7  # Sunday = 0
             body += (
                 f'<rect x="{x0 + ci * (cell + gap)}" y="{y0 + row * (cell + gap)}" width="{cell}" height="{cell}" '
-                f'rx="{CELL_RX.get(THEME, 2.5)}" class="h{level(d["contributionCount"], mx)}">'
+                f'rx="{CELL_RX.get(ctx.theme, 2.5)}" class="h{level(d["contributionCount"], mx)}">'
                 f'<title>{d["date"]}: {d["contributionCount"]}</title></rect>'
             )
     active = sum(1 for w in weeks if sum(d["contributionCount"] for d in w["contributionDays"]) > 0)
@@ -1468,90 +1802,107 @@ def build_consistency(weeks, total):
     col = IW // 4
     sy = y0 + 7 * (cell + gap) + 36
     stats = [
-        (f"{active}/{len(weeks)}", S["act_weeks"], "c-blue"),
-        (f"{current} {S['days']}", S["act_current"], "c-cyan"),
-        (f"{best} {S['days']}", S["act_streak"], "c-purple"),
-        (str(max(counts + [0])), S["act_max"], "c-green"),
+        (f"{active}/{len(weeks)}", ctx.text["act_weeks"], "c-blue"),
+        (f"{current} {ctx.text['days']}", ctx.text["act_current"], "c-cyan"),
+        (f"{best} {ctx.text['days']}", ctx.text["act_streak"], "c-purple"),
+        (str(max(counts + [0])), ctx.text["act_max"], "c-green"),
     ]
     for i, (num, label, color) in enumerate(stats):
         body += t(IX + 2 + i * col, sy, num, 24, color, "800", mono=mono()) + t(IX + 2 + i * col, sy + 18, label, 12, "t2", "600")
-    return svg(W, h, f"{S['act_title']}: {S['act_sub'].format(n=total)}, {active}/{len(weeks)} {S['act_weeks']}", body, defs)
+    title = (f"{ctx.text['act_title']}: {ctx.text['act_sub'].format(n=total)}, "
+             f"{active}/{len(weeks)} {ctx.text['act_weeks']}")
+    return {"consistency-signal.svg": svg(W, h, title, body, defs)}
 
 
-# ───────────────────────── "made with" badge ─────────────────────────
-
-GENERATOR_URL = "https://github.com/ProfileStudio/ProfileStudio"
-BADGE_NAME = "ProfileStudio"
+def activity_readme(cfg):
+    return [image("consistency-signal.svg", ctx.text["act_title"])]
 
 
-def build_badge():
-    """Small link back to the generator, drawn with the active theme's colors (light and dark)."""
-    lead = S["made_with"].upper() if retro() else S["made_with"]
-    name = BADGE_NAME.upper() if retro() else BADGE_NAME
-    size, h, rx = 11, 26, {"classic": 0, "handheld": 2, "notebook": 3}.get(THEME, 6)
-    x = M + 30  # after the icon
-    lead_w = text_width(lead, size, mono=mono())
-    w = int(x + lead_w + 6 + text_width(name, size, bold=True, mono=mono()) + 12 + M)
-    fw, fh = w - 2 * M, h - 2 * M
-    defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{fw}" height="{fh}" rx="{rx}"/></clipPath>'
-    body = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>'
-    # mark: two stacked cards, the front one in the accent color
-    ix, iy = M + 9, M + 4
-    body += f'<rect x="{ix + 4}" y="{iy}" width="12" height="8" rx="{min(rx, 2)}" class="tile" stroke-width="1"/>'
-    body += f'<rect x="{ix}" y="{iy + 4}" width="12" height="8" rx="{min(rx, 2)}" class="ac"/>'
-    ty = h // 2 + 4
-    body += t(x, ty, lead, size, "t2", mono=mono())
-    body += t(x + lead_w + 6, ty, name, size, "t1", "700", mono=mono())
-    return svg(w, h, S["made_alt"], body, defs)
+ACTIVITY_CARD = Card(
+    id="activity",
+    name="Contribution activity",
+    build=build_activity,
+    readme=activity_readme,
+    section="h_activity",
+    data=("calendar",),
+)
 
 
-# ───────────────────────── README and preview ─────────────────────────
+# ───────────────────────── profilestudio/registry.py ─────────────────────────
+# The cards of a profile, in the order of README.md, and the options that belong to no card.
 
-def src(name):
-    """Image path with a content hash, so GitHub's image cache never shows an old card."""
-    digest = hashlib.sha1((ASSETS / name).read_bytes()).hexdigest()[:8]
-    return f"assets/{name}?v={digest}"
+CARDS = (
+    HEADER_CARD,
+    SIGNAL_CARD,
+    PROJECTS_CARD,
+    LANGUAGES_CARD,
+    TOOLKIT_CARD,
+    ACTIVITY_CARD,
+)
 
+COLOR_ROLES = {"type": "object", "properties": {role: {"type": "string"} for role in ROLES}}
+GENERAL_OPTIONS = {  # written like Card.options
+    "login": {"type": "string", "description": "GitHub username; all live data is fetched for it."},
+    "theme": {"type": "string", "enum": list(THEMES), "default": "terminal", "description": "Look of every card."},
+    "accent": {"type": ["string", "object"], "default": None,
+               "description": 'A key of ACCENTS, a color, or {"light", "dark"}. Default: the one of the theme.'},
+    "host": {"type": "string", "default": None,
+             "description": "Host of the terminal title bar. Default: the distribution of the accent, or github."},
+    "lang": {"type": "string", "enum": list(STRINGS), "default": "en", "description": "Language of the cards."},
+    "theme_overrides": {
+        "type": "object", "default": None, "description": "Changes to the colors of the theme.",
+        "properties": {
+            "color_scheme": {"type": "string", "enum": ["auto", "dark", "light"], "default": "auto"},
+            "light": COLOR_ROLES,
+            "dark": COLOR_ROLES,
+            "languages": {"type": "object", "additionalProperties": {"type": "string"}},
+            "css": {"type": ["string", "object"]},
+        },
+    },
+    "extra_sections": {
+        "type": "array", "default": [], "description": "Sections added to README.md after the cards.",
+        "items": {"type": "object", "properties": {"heading": {"type": "string"}, "html": {"type": "string"}}},
+    },
+    "credits": {"type": "array", "items": {"type": "string"}, "default": [],
+                "description": "HTML lines at the bottom, such as art credits."},
+    "made_with": {"type": "boolean", "default": True,
+                  "description": "Badge that links to the generator; false brings the footer line back."},
+    "readme": {"type": "boolean", "default": True, "description": "false leaves README.md as it is."},
+}
+
+
+def option_defaults():
+    """{profile.json key: value when it is missing}, for the keys that may be missing."""
+    options = dict(GENERAL_OPTIONS)
+    for card in CARDS:
+        options.update(card.options)
+    return {key: option["default"] for key, option in options.items() if "default" in option}
+
+
+# ───────────────────────── profilestudio/readme.py ─────────────────────────
+# README.md and preview.html.
 
 def build_readme(cfg):
     """README.md built from profile.json, so texts live in one place."""
-    out = [
-        f'<img src="{src("header.svg")}" width="100%" alt="{esc(cfg["name"])}: {esc(cfg["role"])}. {esc(cfg["bio"])}">',
-        "",
-        f'<img src="{src("profile-signal.svg")}" width="100%" alt="{esc(S["sig_title"])}">',
-        "",
-        f"## {S['h_work']}",
-        "",
-    ]
-    for i, p in enumerate(cfg["projects"], 1):
-        alt = esc(f"{p['title']}: {p['desc']}")
-        out.append(f'<a href="https://github.com/{p["repo"]}"><img src="{src(f"project-{i}.svg")}" width="49.5%" alt="{alt}"></a>')
-    out += [
-        "",
-        f"## {S['h_tools']}",
-        "",
-        f'<img src="{src("languages.svg")}" width="100%" alt="{esc(S["lang_title"])}">',
-        "",
-        f'<img src="{src("toolkit.svg")}" width="100%" alt="{esc("; ".join(g["label"] + ": " + ", ".join(g["items"]) for g in cfg["toolkit"]))}">',
-        "",
-        f"## {S['h_activity']}",
-        "",
-        f'<img src="{src("consistency-signal.svg")}" width="100%" alt="{esc(S["act_title"])}">',
-        "",
-    ]
-    for extra in cfg.get("extra_sections", []):  # content kept from the previous README
+    out, section = [], ""
+    for card in CARDS:
+        if card.section != section:
+            section = card.section
+            out += [f"## {ctx.text[section]}", ""]
+        out += [*card.readme(cfg), ""]
+    for extra in cfg["extra_sections"]:  # content kept from the previous README
         out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
-    badge = cfg.get("made_with", True)
-    for credit in cfg.get("credits", []):  # attribution for third-party art, always visible
+    badge = cfg["made_with"]
+    for credit in cfg["credits"]:  # attribution for third-party art, always visible
         if badge and ("github-profile-readme-generator" in credit or "ProfileStudio/ProfileStudio" in credit):
             continue  # an older text "Made with" link: the badge replaces it
         out += [f"<sub>{credit}</sub>", ""]
     if badge:
         out.append(f'<p align="right"><a href="{GENERATOR_URL}"><img src="{src("made-with.svg")}" height="26" '
-                   f'alt="{esc(S["made_alt"])}" title="{esc(S["made_alt"])}"></a></p>')
+                   f'alt="{esc(ctx.text["made_alt"])}" title="{esc(ctx.text["made_alt"])}"></a></p>')
     else:
-        out.append(f"<sub>{S['footer']}</sub>")
-    (ROOT / "README.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+        out.append(f"<sub>{ctx.text['footer']}</sub>")
+    (ctx.root / "README.md").write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
 PREVIEW = """<!doctype html>
@@ -1574,19 +1925,22 @@ a{color:inherit}
 def build_preview():
     """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
     def inline(m):
-        data = base64.b64encode((ROOT / m.group(1)).read_bytes()).decode()
+        data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
-    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, (ROOT / "README.md").read_text(encoding="utf-8"))
+    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, (ctx.root / "README.md").read_text(encoding="utf-8"))
     out = []
     for line in readme.splitlines():
         m = re.match(r"##\s+(.*)", line)
         # a blank line separates paragraphs on GitHub; mimic it so inline tags don't merge
         out.append(f"<h2>{m.group(1)}</h2>" if m else line if line.strip() else '<div style="height:10px"></div>')
-    (ROOT / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", "\n".join(out)), encoding="utf-8")
+    (ctx.root / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", "\n".join(out)), encoding="utf-8")
 
 
-# ───────────────────────── main ─────────────────────────
+# ───────────────────────── profilestudio/main.py ─────────────────────────
+
+LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
+
 
 def utc_today():
     """The date stamped on the profile signal card. The test suite replaces it with a fixed one."""
@@ -1594,101 +1948,51 @@ def utc_today():
 
 
 def main():
-    global TOKEN, ROOT, ASSETS, THEME, ACCENT, S, OY, HOST, LOGIN, OVERRIDES, SCHEME
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", help="folder with data/profile.json (default: parent of scripts/)")
     args = parser.parse_args()
-    if args.root:
-        ROOT = Path(args.root).resolve()
-        ASSETS = ROOT / "assets"
+    ctx.root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parent.parent
+    ctx.assets = ctx.root / "assets"
 
-    cfg = json.loads((ROOT / "data" / "profile.json").read_text(encoding="utf-8-sig"))  # tolerates a BOM
-    THEME = cfg.get("theme", "terminal")
-    if THEME not in THEMES:
-        sys.exit(f"Unknown theme {THEME!r}; use one of: {', '.join(THEMES)}")
-    ACCENT = cfg.get("accent") or DEFAULT_ACCENT.get(THEME, "cyan")  # classic and handheld ignore it
-    if isinstance(ACCENT, dict) or (isinstance(ACCENT, str) and ACCENT.startswith(("#", "rgb", "hsl"))):
-        ACCENTS["custom"] = custom_accent(ACCENT)  # level 1: the user's own accent colors
-        ACCENT = "custom"
-    if ACCENT not in ACCENTS:
-        sys.exit(f"Unknown accent {ACCENT!r}; use one of: {', '.join(ACCENTS)}, a color like \"#ff6600\", "
+    cfg = json.loads((ctx.root / "data" / "profile.json").read_text(encoding="utf-8-sig"))  # tolerates a BOM
+    for key, value in option_defaults().items():
+        cfg[key] = cfg.get(key, value)
+    ctx.theme = cfg["theme"]
+    if ctx.theme not in THEMES:
+        sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
+    ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
+    if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
+        ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors
+        ctx.accent = "custom"
+    if ctx.accent not in ACCENTS:
+        sys.exit(f"Unknown accent {ctx.accent!r}; use one of: {', '.join(ACCENTS)}, a color like \"#ff6600\", "
                  'or {"light": "#...", "dark": "#..."}')
-    OVERRIDES = load_overrides(cfg.get("theme_overrides"))  # level 2: colors of a built-in theme
-    SCHEME = OVERRIDES.get("color_scheme", "auto")
+    ctx.overrides = load_overrides(cfg["theme_overrides"])  # level 2: colors of a built-in theme
+    ctx.scheme = ctx.overrides.get("color_scheme", "auto")
     for warning in palette_report():
         print(f"  contrast warning: {warning}")
-    HOST = cfg.get("host") or DISTRO_HOSTS.get(ACCENT, "github")
-    S = STRINGS[cfg.get("lang", "en")]
-    OY = BAR - 4
-    TOKEN = get_token()
-    login = LOGIN = cfg["login"]
-    ignore = set(cfg.get("languages_ignore", []))
-    today = utc_today()
-    ASSETS.mkdir(exist_ok=True)
+    ctx.host = cfg["host"] or DISTRO_HOSTS.get(ctx.accent, "github")
+    ctx.text = STRINGS[cfg["lang"]]
+    ctx.token = get_token()
+    ctx.login = cfg["login"]
+    ignore = set(cfg["languages_ignore"])
+    ctx.today = utc_today()
+    ctx.assets.mkdir(exist_ok=True)
 
-    user = graphql(
-        """query($login:String!){user(login:$login){followers{totalCount}
-            contributionsCollection{totalPullRequestContributions
-              contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}""",
-        {"login": login},
-    )["user"]
-    contrib = user["contributionsCollection"]
+    data = fetch_data(cfg)
+    segments = lang_segments(data["languages"], ignore)
+    ctx.lang_rank = {name: i for i, (name, _) in enumerate(segments)}
 
-    owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
-    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
-
-    totals = {}
-    for repo in sorted(repos):
-        langs, _ = rest(f"/repos/{repo}/languages")
-        for k, v in langs.items():
-            totals[k] = totals.get(k, 0) + v
-    segments = lang_segments(totals, ignore)
-    LANG_RANK.update({name: i for i, (name, _) in enumerate(segments)})
-    ignored = [k for k in sorted(ignore) if k in totals]
-
-    infos, layouts = {}, {}
-    inner = CARD_W - 2 * (M + 22)
-    for p in cfg["projects"]:
-        meta, _ = rest(f"/repos/{p['repo']}")
-        langs, _ = rest(f"/repos/{p['repo']}/languages")
-        x, bar_segs = M, []
-        for name, frac in lang_segments(langs, ignore):
-            w = (CARD_W - 2 * M) * frac
-            bar_segs.append((name, x, w))
-            x += w
-        infos[p["repo"]] = {"commits": commit_count(p["repo"]), "pushed_at": meta["pushed_at"], "bar": bar_segs}
-        layouts[p["repo"]] = project_layout(p, inner)
-    max_lines = max(len(l[0]) for l in layouts.values())
-    max_rows = max(l[2] for l in layouts.values())
-    card_h = card_height(max_lines, max_rows)
-
-    files = {"header.svg": build_header(cfg, login)}
-    for i, p in enumerate(cfg["projects"], 1):
-        desc, chips, _ = layouts[p["repo"]]
-        files[f"project-{i}.svg"] = build_project(p, infos[p["repo"]], (desc, chips, max_lines, max_rows, card_h))
-    files["languages.svg"] = build_languages(segments, ignored)
-    files["toolkit.svg"] = build_toolkit(cfg["toolkit"])
-
-    calendar = contrib["contributionCalendar"]
-    metrics = {
-        "repos": len(repos),
-        "contributions": calendar["totalContributions"],
-        "prs": contrib["totalPullRequestContributions"],
-        "stars": sum(r["stargazers_count"] for r in owned),
-        "followers": user["followers"]["totalCount"],
-        "production": sum(1 for p in cfg["projects"] if p["kind"] == "prod"),
-    }
-    colors = ("c-blue", "c-cyan", "c-purple", "c-green")
-    tiles = [(S[f"tile_{k}"], metrics[k], colors[i]) for i, k in enumerate(cfg.get("tiles", ["repos", "contributions", "prs", "production"]))]
-    files["profile-signal.svg"] = build_profile_signal(tiles, today)
-    files["consistency-signal.svg"] = build_consistency(calendar["weeks"][-52:], calendar["totalContributions"])
-    if cfg.get("made_with", True):
+    files = {}
+    for card in sorted(CARDS, key=lambda card: card.id in LISTED_LAST):
+        files.update(card.build(cfg, **{key: data[key] for key in card.data}))
+    if cfg["made_with"]:
         files["made-with.svg"] = build_badge()
 
     for name, content in files.items():
-        (ASSETS / name).write_text(content, encoding="utf-8")
+        (ctx.assets / name).write_text(content, encoding="utf-8")
         print(f"  assets/{name}  ({len(content) // 1024 or 1} KB)")
-    if cfg.get("readme", True):
+    if cfg["readme"]:
         build_readme(cfg)
         print("  README.md")
     build_preview()

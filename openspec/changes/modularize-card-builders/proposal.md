@@ -22,7 +22,7 @@ None.
 
 ## Impact
 
-Source layout under `plugin/skills/github-profile/`; a bundling script; the skill keeps copying one file. Output must be byte-identical before and after (checked by the test suite).
+Source in a `profilestudio/` package at the root of the repository; a bundling script in `tools/`; the skill keeps copying one file. Output must be byte-identical before and after (checked by the test suite).
 
 ## Out of Scope
 

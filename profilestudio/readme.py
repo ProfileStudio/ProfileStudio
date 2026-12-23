@@ -1,0 +1,64 @@
+"""README.md and preview.html."""
+import base64
+import re
+
+from .badge import GENERATOR_URL
+from .card import src
+from .drawing import esc
+from .registry import CARDS
+from .state import ctx
+
+
+def build_readme(cfg):
+    """README.md built from profile.json, so texts live in one place."""
+    out, section = [], ""
+    for card in CARDS:
+        if card.section != section:
+            section = card.section
+            out += [f"## {ctx.text[section]}", ""]
+        out += [*card.readme(cfg), ""]
+    for extra in cfg["extra_sections"]:  # content kept from the previous README
+        out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
+    badge = cfg["made_with"]
+    for credit in cfg["credits"]:  # attribution for third-party art, always visible
+        if badge and ("github-profile-readme-generator" in credit or "ProfileStudio/ProfileStudio" in credit):
+            continue  # an older text "Made with" link: the badge replaces it
+        out += [f"<sub>{credit}</sub>", ""]
+    if badge:
+        out.append(f'<p align="right"><a href="{GENERATOR_URL}"><img src="{src("made-with.svg")}" height="26" '
+                   f'alt="{esc(ctx.text["made_alt"])}" title="{esc(ctx.text["made_alt"])}"></a></p>')
+    else:
+        out.append(f"<sub>{ctx.text['footer']}</sub>")
+    (ctx.root / "README.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+PREVIEW = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profile preview</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f2328;--bd:#d1d9e0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#f0f6fc;--bd:#3d444d}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}
+h2{font-size:1.5em;font-weight:600;padding-bottom:.3em;border-bottom:1px solid var(--bd);margin:28px 0 12px}
+img{max-width:100%;vertical-align:baseline}
+a{color:inherit}
+</style></head><body><main>
+{{CONTENT}}
+</main></body></html>
+"""
+
+
+def build_preview():
+    """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
+    def inline(m):
+        data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
+        return f'src="data:image/svg+xml;base64,{data}"'
+
+    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, (ctx.root / "README.md").read_text(encoding="utf-8"))
+    out = []
+    for line in readme.splitlines():
+        m = re.match(r"##\s+(.*)", line)
+        # a blank line separates paragraphs on GitHub; mimic it so inline tags don't merge
+        out.append(f"<h2>{m.group(1)}</h2>" if m else line if line.strip() else '<div style="height:10px"></div>')
+    (ctx.root / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", "\n".join(out)), encoding="utf-8")

@@ -180,11 +180,14 @@ Errores conocidos y cómo se resolvieron:
 plugin/.claude-plugin/plugin.json        manifiesto del plugin
 plugin/skills/github-profile/
 ├── SKILL.md                             flujo del agente y preguntas de configuración
-├── scripts/generate.py                  generador (solo biblioteca estándar)
+├── scripts/generate.py                  generador (solo biblioteca estándar), creado desde profilestudio/
 ├── scripts/frames.py                    GIF → hoja de sprites animada (Pillow)
 ├── scripts/cutout.py                    quita un fondo oscuro (Pillow + numpy)
 ├── templates/                           profile.example.json, workflow, .gitignore
 └── reference/                           configuración, lecciones, capturas de estilos
+profilestudio/                           código fuente del generador, un módulo por tarjeta
+tools/build_generator.py                 empaqueta profilestudio/ en generate.py
+tests/                                   pruebas; consulta CONTRIBUTING.md (en inglés)
 ```
 
 ## Licencia
