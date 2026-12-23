@@ -28,3 +28,31 @@ jobs:
       - name: generate.py matches its source
         run: python tools/build_generator.py --check
       - run: python -m unittest -v
+
+  # Runs the Action of this commit. No secret and no write access: nothing is committed or pushed.
+  action:
+    name: Action from this commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: no-token
+        uses: ./
+        with:
+          token: ""
+          path: tests/action
+      - name: Without a token it skips
+        env:
+          SKIPPED: ${{ steps.no-token.outputs.skipped }}
+        run: test "$SKIPPED" = true && test ! -e tests/action/assets
+      - id: dry
+        uses: ./
+        with:
+          token: ${{ github.token }}  # enough for a public account, and allowed without a commit
+          path: tests/action
+          commit: "false"
+      - name: With one it generates
+        env:
+          CHANGED: ${{ steps.dry.outputs.changed }}
+        run: test "$CHANGED" = true && test -f tests/action/README.md && test -f tests/action/assets/header.svg

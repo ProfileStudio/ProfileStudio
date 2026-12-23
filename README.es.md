@@ -56,8 +56,8 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   último push y reparto de lenguajes.
 - **Stack de lenguajes** por bytes de código y tus **herramientas** agrupadas por área, cada una con su logo.
 - **Mapa de contribuciones** de las últimas 52 semanas, con semanas activas, racha actual y racha más larga.
-- Inglés o español, `README.md` generado desde un solo `profile.json` y un workflow semanal
-  opcional para actualizar las cifras.
+- Inglés o español, `README.md` generado desde un solo `profile.json` y una actualización semanal
+  opcional con una GitHub Action.
 
 ## Inicio rápido con Claude Code
 
@@ -164,9 +164,7 @@ El generador avisa cuando un color se lee mal. Todas las claves (en inglés):
   tiene API para eso.
 - **Trabajo privado**: aparece en el mapa solo si activas "Include private contributions on my
   profile" en tu configuración.
-- **Actualización semanal**: `templates/update-profile.yml` solo corre si el repo tiene el secreto
-  `PROFILE_TOKEN`, un token de solo lectura que creas tú. El token por defecto de Actions solo ve la
-  actividad pública y bajaría tus cifras. Sin él, actualiza ejecutando el generador y haciendo push.
+- **Actualización semanal**: mira [más abajo](#actualización-semanal).
 - **¿Imágenes viejas después de un push?** Cada imagen lleva un hash del archivo (`?v=…`), así que
   las tarjetas nuevas se ven de inmediato; si alguna no, recarga con Ctrl+F5.
 - **Insignia "hecho con"**: una insignia pequeña abajo a la derecha, con los colores de tu tema,
@@ -176,6 +174,33 @@ El generador avisa cuando un color se lee mal. Todas las claves (en inglés):
   (CC0-1.0) y son marcas de sus dueños. Solo se descargan los que usas, una vez, en `data/icons/`.
   Con `"toolkit_icons"` eliges el color del texto (por defecto), `"brand"` para los colores de cada
   marca o `false` para quitarlos.
+
+## Actualización semanal
+
+La Action `ProfileStudio/ProfileStudio@v2` regenera tus tarjetas con el generador 2.x más reciente y
+crea un commit solo si cambiaron. El skill la configura; a mano, guarda
+[`refresh-action.yml`](plugin/skills/github-profile/templates/refresh-action.yml) como
+`.github/workflows/update-profile.yml`. **Mientras no se publique la etiqueta `v2`**, usa
+[`update-profile.yml`](plugin/skills/github-profile/templates/update-profile.yml), que ejecuta el
+`scripts/generate.py` de tu repositorio.
+
+Necesita el secreto `PROFILE_TOKEN`: un token de solo lectura que creas tú (uno de grano fino con
+acceso a repositorios públicos, más Contents: read en los privados que destaques). El `GITHUB_TOKEN`
+del propio flujo solo pertenece al repositorio de tu perfil y podría publicar cifras más bajas, así
+que solo se usa para el push. Sin el secreto, la ejecución se omite con un aviso.
+
+| Entrada | Por defecto | |
+|---|---|---|
+| `token` | | El token de solo lectura. Obligatoria |
+| `path` | `.` | Carpeta con `data/profile.json` |
+| `commit` | `true` | Con `false` solo genera |
+| `commit-message` | `chore: refresh profile cards` | |
+
+Salidas: `changed`, `skipped` y `commit` (SHA del commit enviado). Un commit contiene solo `assets/`,
+`README.md` y `data/icons/`. La fecha "Actualizado" de la tarjeta de señal es el día en que esa
+tarjeta cambió por última vez. La idea de actualizar con una Action viene de
+[github-readme-stats-action](https://github.com/stats-organization/github-readme-stats-action) y
+[metrics](https://github.com/lowlighter/metrics) (ambos MIT).
 
 Errores conocidos y cómo se resolvieron:
 [`lessons.md`](plugin/skills/github-profile/reference/lessons.md) (en inglés).
@@ -190,8 +215,9 @@ plugin/skills/github-profile/
 ├── scripts/generate.py                  generador (solo biblioteca estándar), creado desde profilestudio/
 ├── scripts/frames.py                    GIF → hoja de sprites animada (Pillow)
 ├── scripts/cutout.py                    quita un fondo oscuro (Pillow + numpy)
-├── templates/                           profile.example.json, workflow, .gitignore
+├── templates/                           profile.example.json, workflows, .gitignore
 └── reference/                           configuración, lecciones, capturas de estilos
+action.yml, action/                      la GitHub Action de actualización
 profilestudio/                           código fuente del generador, un módulo por tarjeta
 tools/build_generator.py                 empaqueta profilestudio/ en generate.py
 tests/                                   pruebas; consulta CONTRIBUTING.md (en inglés)
