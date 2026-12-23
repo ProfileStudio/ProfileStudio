@@ -35,4 +35,4 @@ lowlighter/metrics (MIT) tests plugins against mocked GitHub data; shields (Apac
 
 ## Planning
 
-Milestone: v2.0 Maturity · Priority: high · Suggested model: sonnet · Effort: medium
+Milestone: v2.0 Maturity · Priority: high · Suggested model: sonnet · Effort: high
