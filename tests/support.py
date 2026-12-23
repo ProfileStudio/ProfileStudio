@@ -144,7 +144,8 @@ def install(module, fake, today):
     module.graphql = fake.graphql
     module.commit_count = fake.commit_count
     module.get_token = lambda: FAKE_TOKEN
-    module.utc_today = lambda: today
+    now = today if isinstance(today, dt.datetime) else dt.datetime.combine(today, dt.time(12), dt.timezone.utc)
+    module.utc_now = lambda: now
     module.icon_download = FakeIcons()
 
 

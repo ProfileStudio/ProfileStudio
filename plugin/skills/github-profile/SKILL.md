@@ -121,10 +121,19 @@ Then one follow-up call with what applies (up to four questions):
   header** (an animated GIF / a still image / a neofetch-style info panel `fetch` / nothing) and
   **colors**: "The theme's own (Recommended)" / "My own accent color" (level 1) / "Fine-tune the
   theme's colors" (level 2). On either of the last two, follow "Own colors" below.
+- Custom → **time zone** (`timezone`), which decides when their day starts for the streaks: see
+  "Time zone and rest days" below.
 
 Accents are keys of `ACCENTS` in `generate.py`; any of them works with `terminal`, `editor`, `ide`,
 `vim`, `notebook`, `win11`, `macos`, `browser`, `sql` and `git`. `crt` takes a phosphor (`amber`, `green`). `classic` and
 `handheld` have a fixed palette.
+
+**Time zone and rest days.** Ask for the zone; never guess it from the computer, the location of
+the profile or commit times without their confirmation. Accept an IANA name (`America/Santiago`,
+follows daylight saving time; on Windows it needs `pip install tzdata` for local runs) or a fixed
+offset (`-03:00`, needs nothing). Without an answer leave the default, `UTC`. Add
+`"streak_skip_days"` (for example `["saturday", "sunday"]`) only when they want rest days that do
+not break a streak.
 
 **Own colors.** When the user names colors, a brand or a mood ("black and silver", "my company's
 blue"), do not edit `generate.py`: use `accent` as a color (level 1) and `theme_overrides` (level 2),
@@ -148,6 +157,8 @@ message with the preview (step 5):
 - Links (`links`, see "Choosing the links"): the blog and social accounts of their GitHub profile.
   List them in the summary; with none, add no links.
 - Existing README content worth keeping (widget, game): keep it at the bottom and say so.
+- Time zone: leave `UTC` and propose theirs in the summary as a question ("Which time zone should
+  decide your day?"), without inventing one (see "Time zone and rest days").
 - The "made with" badge stays on (the default). Say so in the summary: "I added a small badge at
   the bottom that links to the generator; tell me if you want it gone" (`"made_with": false`).
 

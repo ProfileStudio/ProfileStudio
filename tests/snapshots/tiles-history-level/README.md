@@ -15,6 +15,6 @@
 
 ## Señal de constancia
 
-<img src="assets/consistency-signal.svg?v=9147f3a3" width="100%" alt="Actividad de contribuciones">
+<img src="assets/consistency-signal.svg?v=289a99b5" width="100%" alt="Actividad de contribuciones">
 
 <p align="right"><a href="https://github.com/ProfileStudio/ProfileStudio"><img src="assets/made-with.svg?v=adcf4f26" height="26" alt="Hecho con ProfileStudio" title="Hecho con ProfileStudio"></a></p>

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from .state import ctx
+from .clock import parse_zone
 from .strings import STRINGS
 from .themes import ACCENTS, DEFAULT_ACCENT, DISTRO_HOSTS, THEMES
 from .styles import custom_accent, load_overrides, palette_report
@@ -24,15 +25,16 @@ from .github import fetch_data, get_token
 from .badge import build_badge
 from .registry import CARDS, option_defaults
 from .cards.links import check_links, remove_stale_links
+from .cards.activity import check_skip_days
 from .cards.signal import check_tiles
 from .readme import build_preview, build_readme
 
 LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
 
 
-def utc_today():
-    """The date stamped on the profile signal card. The test suite replaces it with a fixed one."""
-    return dt.datetime.now(dt.timezone.utc).date()
+def utc_now():
+    """The only reading of the clock. The test suite replaces it with a fixed one."""
+    return dt.datetime.now(dt.timezone.utc)
 
 
 def main():
@@ -50,6 +52,8 @@ def main():
         sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
     check_tiles(cfg["tiles"])
     check_links(cfg["links"])  # before anything is requested
+    check_skip_days(cfg["streak_skip_days"])
+    ctx.zone = parse_zone(cfg["timezone"])
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
     if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors
@@ -66,7 +70,7 @@ def main():
     ctx.token = get_token()
     ctx.login = cfg["login"]
     ignore = set(cfg["languages_ignore"])
-    ctx.today = utc_today()
+    ctx.today = utc_now().astimezone(ctx.zone).date()
     ctx.assets.mkdir(exist_ok=True)
 
     data = fetch_data(cfg)

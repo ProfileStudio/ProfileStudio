@@ -55,7 +55,10 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
 - **Selected work**: four project cards with description, stack, status, commit count, last push
   and language split.
 - **Language stack** by bytes of code, and your **toolkit** grouped by area, with each tool's logo.
-- **Contribution heatmap** for the last 52 weeks, with active weeks, current and longest streak.
+- **Contribution heatmap** for the last 52 weeks, with active weeks, current streak and longest
+  streak ever. Set `timezone` (`America/Santiago` or `-03:00`) so "today" is your day, and
+  `streak_skip_days` for rest days that do not break a streak. Ideas from
+  [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
 - English or Spanish, `README.md` generated from one `profile.json`, and an optional weekly
   refresh with a GitHub Action.
 

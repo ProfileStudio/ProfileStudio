@@ -20,6 +20,17 @@ The longest streak SHALL consider every year since the account was created.
 - **WHEN** the longest streak happened three years ago
 - **THEN** it is shown as the longest streak
 
+### Requirement: Configured time zone
+The current day SHALL be taken in the `timezone` of `profile.json` (an IANA name or a fixed offset, UTC without it), and never from the machine.
+
+#### Scenario: Behind UTC
+- **WHEN** the time zone is `-03:00` and it is already tomorrow in UTC
+- **THEN** that tomorrow does not end the current streak
+
+#### Scenario: No time zone data
+- **WHEN** an IANA name is given and Python has no time zone database
+- **THEN** the run stops before any request and offers an offset or the `tzdata` package
+
 ### Requirement: Excluded weekdays
 Days listed in `streak_skip_days` MUST NOT break a streak when they have no contributions.
 

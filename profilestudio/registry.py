@@ -29,6 +29,9 @@ GENERAL_OPTIONS = {  # written like Card.options
     "host": {"type": "string", "default": None,
              "description": "Host of the terminal title bar. Default: the distribution of the accent, or github."},
     "lang": {"type": "string", "enum": list(STRINGS), "default": "en", "description": "Language of the cards."},
+    "timezone": {"type": "string", "default": "UTC",
+                 "description": 'Zone that decides which day is today: an IANA name ("America/Santiago") or a '
+                                'fixed offset ("-03:00").'},
     "theme_overrides": {
         "type": "object", "default": None, "description": "Changes to the colors of the theme.",
         "properties": {

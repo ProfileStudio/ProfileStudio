@@ -57,7 +57,10 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
 - **Trabajo seleccionado**: cuatro tarjetas de proyecto con descripción, stack, estado, commits,
   último push y reparto de lenguajes.
 - **Stack de lenguajes** por bytes de código y tus **herramientas** agrupadas por área, cada una con su logo.
-- **Mapa de contribuciones** de las últimas 52 semanas, con semanas activas, racha actual y racha más larga.
+- **Mapa de contribuciones** de las últimas 52 semanas, con semanas activas, racha actual y mayor
+  racha histórica. Con `timezone` (`America/Santiago` o `-03:00`), "hoy" es tu día; con
+  `streak_skip_days` eliges días de descanso que no cortan la racha. Ideas de
+  [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
 - Inglés o español, `README.md` generado desde un solo `profile.json` y una actualización semanal
   opcional con una GitHub Action.
 
