@@ -14,8 +14,8 @@ and values and underline mistakes:
 ```
 
 The generator checks the file against the same rules before it asks for a token or calls GitHub,
-plus what a schema cannot say (colors, link addresses, header image files). It stops once, with
-every error and its path:
+plus what a schema cannot say (colors, link addresses, header image files, time zone names). It
+stops once, with every error and its path:
 
 ```
 data/profile.json has 2 errors:
@@ -75,8 +75,27 @@ data/profile.json has 2 errors:
 | `accent` | a color (`cyan`, `green`, `amber`, `magenta`), a Linux distro (`ubuntu`, `arch`, `debian`, `fedora`, `mint`, `cachyos`) or a system color (`vscode`, `ide`, `notebook`, `win`, `mac`, `browser`, `sql`, `git`). Or your own color: `"#ff6600"` (both modes) or `{"light": "#4b5563", "dark": "#d4d8de"}`. `crt` uses it as phosphor (`amber`, `green`, `cyan`, `magenta`). `classic` and `handheld` ignore it | terminal `cyan`, editor `vscode`, ide `ide`, vim `green`, notebook `notebook`, win11 `win`, macos `mac`, crt `amber`, browser `browser`, sql `sql`, git `git` |
 | `host` | host shown as `user@host` in the terminal title bar | the distro of `accent`, else `github` |
 | `lang` | `en`, `es` | `en` |
+| `timezone` | zone that decides which day is today: an IANA name (`America/Santiago`) or a fixed offset (`-03:00`) | `UTC` |
+| `streak_skip_days` | weekdays that do not break a streak: `monday` to `sunday`, at most six | `[]` |
 | `tiles` | up to four of the metrics below | `repos`, `contributions`, `prs`, `production` |
 | `level` | `true` adds an overall level (1 to 10) to the profile signal card | `false` |
+
+## Streaks and time zone
+
+The activity card shows two streaks: the **current** one, and the **longest streak ever**, computed
+over every year with contributions. The rest of that card covers the last 52 weeks.
+
+- A streak counts days in a row with contributions. Today without any yet does not break it. It may
+  cross years and be longer than the heatmap.
+- `timezone` decides which day is today, and the "Updated" date of the profile signal card. The
+  days of the contribution calendar are the ones GitHub assigns: the key does not move them.
+- An IANA name follows daylight saving time; an offset does not. Python on Windows has no time zone
+  data: with an IANA name, run `pip install tzdata` or write the offset. The run stops and says so;
+  it never takes the zone of the computer, so a local run and the weekly workflow agree.
+- `streak_skip_days`, for example `["saturday", "sunday"]`: a listed day without contributions
+  neither breaks a streak nor counts in it; one with contributions counts.
+
+Streaks cost one request per five years with contributions.
 
 ## Weekly refresh and "Updated"
 
@@ -112,8 +131,8 @@ repositories only as a total: `contributions` and `contributions_all_time` then 
 | `contributions_all_time` | contributions of every year on your profile | all time | token |
 
 Extra requests are made only for what the profile uses: none for `reviews`, `issues` and
-`contributed_to`; one shared by `merged_pr_ratio`, `discussions_answered` and `level`; one per five
-years of activity for `contributions_all_time`.
+`contributed_to`, nor for `contributions_all_time`, which uses the calendars already asked for the
+streaks; one shared by `merged_pr_ratio`, `discussions_answered` and `level`.
 
 ## Level
 

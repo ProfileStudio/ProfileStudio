@@ -105,6 +105,10 @@ class CommitTest(RepositoryTest):
         self.assertEqual(self.head(), before)
 
     def test_only_the_date_changes_makes_no_commit(self):
+        # A current streak ends as days pass, which is a real change of the activity card: end it first.
+        weeks = self.fixture["graphql"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
+        for day in [d for week in weeks for d in week["contributionDays"]][-2:]:
+            day["contributionCount"] = 0
         for theme, lang in (("terminal", "en"), ("sql", "es")):
             with self.subTest(theme=theme, lang=lang):
                 self.write_config(self.work, dict(self.fixture["config"], theme=theme, lang=lang, level=False))

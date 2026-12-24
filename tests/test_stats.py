@@ -7,7 +7,7 @@ from tests import measure, snapshots, support
 ACTIVITY = ["reviews", "issues", "discussions_answered", "merged_pr_ratio"]
 HISTORY = ["contributed_to", "contributions_all_time", "merged_pr_ratio", "reviews"]
 DEFAULT_QUERY = """query($login:String!){user(login:$login){followers{totalCount}
-            contributionsCollection{totalPullRequestContributions
+            contributionsCollection{totalPullRequestContributions contributionYears
               contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}"""
 
 
@@ -81,7 +81,7 @@ class CostTest(unittest.TestCase):
     def test_a_default_profile_asks_what_it_always_did(self):
         for changes in (None, {"tiles": ["stars", "followers", "prs", "repos"], "level": False}):
             metrics, fake = fetch(changes)
-            self.assertEqual(graphql_requests(fake), ["fixture-small-user"])
+            self.assertEqual(graphql_requests(fake), ["fixture-small-user", "YearCalendars"])
             self.assertEqual(fake.queries[0][0], DEFAULT_QUERY)
             self.assertNotIn("level", metrics)
 
@@ -90,10 +90,11 @@ class CostTest(unittest.TestCase):
             ({"tiles": ["reviews", "issues", "contributed_to"]}, []),
             ({"tiles": ["merged_pr_ratio", "discussions_answered"]}, ["PublicActivity"]),
             ({"level": True}, ["PublicActivity"]),
-            ({"tiles": ["contributions_all_time"]}, ["YearCalendars"]),
+            ({"tiles": ["contributions_all_time"]}, []),
         ):
             with self.subTest(changes=changes):
-                self.assertEqual(graphql_requests(fetch(changes)[1])[1:], extra)
+                # YearCalendars is what every profile asks for its streaks; no option adds a second one
+                self.assertEqual(graphql_requests(fetch(changes)[1])[1:], ["YearCalendars"] + extra)
 
 
 class LevelTest(unittest.TestCase):

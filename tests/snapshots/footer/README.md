@@ -15,7 +15,7 @@
 
 ## Consistency
 
-<img src="assets/consistency-signal.svg?v=765f3248" width="100%" alt="Contribution activity">
+<img src="assets/consistency-signal.svg?v=ae5a856a" width="100%" alt="Contribution activity">
 
 ## Talks
 

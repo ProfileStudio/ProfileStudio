@@ -14,6 +14,7 @@ import datetime as dt
 from pathlib import Path
 
 from .state import ctx
+from .clock import parse_zone
 from .strings import STRINGS
 from .themes import ACCENTS, DEFAULT_ACCENT, DISTRO_HOSTS
 from .styles import custom_accent, is_own_accent, load_overrides, palette_report
@@ -28,9 +29,9 @@ from .readme import build_preview, build_readme
 LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
 
 
-def utc_today():
-    """The date stamped on the profile signal card. The test suite replaces it with a fixed one."""
-    return dt.datetime.now(dt.timezone.utc).date()
+def utc_now():
+    """The only reading of the clock. The test suite replaces it with a fixed one."""
+    return dt.datetime.now(dt.timezone.utc)
 
 
 def main():
@@ -44,6 +45,7 @@ def main():
     for key, value in option_defaults().items():
         cfg[key] = cfg.get(key, value)
     ctx.theme = cfg["theme"]
+    ctx.zone = parse_zone(cfg["timezone"])  # load_profile has checked it
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
     if is_own_accent(ctx.accent):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors
@@ -57,7 +59,7 @@ def main():
     ctx.token = get_token()
     ctx.login = cfg["login"]
     ignore = set(cfg["languages_ignore"])
-    ctx.today = utc_today()
+    ctx.today = utc_now().astimezone(ctx.zone).date()
     ctx.assets.mkdir(exist_ok=True)
 
     data = fetch_data(cfg)

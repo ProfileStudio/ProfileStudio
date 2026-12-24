@@ -12,7 +12,7 @@ from .registry import CARDS, GENERAL_CHECK
 from .schema import profile_schema
 
 SCHEMA_KEYWORDS = ("type", "enum", "anyOf", "properties", "patternProperties", "additionalProperties",
-                   "required", "items", "minItems", "maxItems", "minLength", "pattern")
+                   "required", "items", "minItems", "maxItems", "uniqueItems", "minLength", "pattern")
 TYPE_NAMES = {"string": "text", "number": "a number", "boolean": "true or false", "array": "a list",
               "object": "an object", "null": "null"}
 
@@ -44,6 +44,10 @@ def shown(value):
     return text if len(text) <= 60 else text[:57] + "..."
 
 
+def same_value(a, b):
+    return json_type(a) == json_type(b) and a == b  # true == 1 in Python, but not in JSON
+
+
 def schema_errors(value, schema, path=""):
     """Yields (path, message) for every way value breaks schema."""
     where = path or "profile.json"
@@ -59,8 +63,7 @@ def schema_errors(value, schema, path=""):
     if not allows_type(schema, value):
         yield path, f"{where}: use {type_names(schema['type'])}, not {shown(value)}."
         return
-    # true == 1 in Python, but not in JSON
-    if "enum" in schema and not any(json_type(value) == json_type(o) and value == o for o in schema["enum"]):
+    if "enum" in schema and not any(same_value(value, o) for o in schema["enum"]):
         options = [o for o in schema["enum"] if o != ""]
         listed = ", ".join(o if isinstance(o, str) else json.dumps(o) for o in options)
         yield path, f"{where}: unknown value {value!r}; use one of: {listed}.{suggestion(value, options)}"
@@ -74,6 +77,8 @@ def schema_errors(value, schema, path=""):
             yield path, f"{where}: it needs at least {schema['minItems']} item(s), it has {len(value)}."
         if len(value) > schema.get("maxItems", len(value)):
             yield path, f"{where}: at most {schema['maxItems']} item(s) fit, it has {len(value)}."
+        if schema.get("uniqueItems") and any(same_value(a, b) for i, a in enumerate(value) for b in value[:i]):
+            yield path, f"{where}: {shown(value)} repeats an item."
         for i, item in enumerate(value):
             yield from schema_errors(item, schema.get("items", {}), f"{path}[{i}]")
     elif isinstance(value, dict):

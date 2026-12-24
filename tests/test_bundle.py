@@ -156,6 +156,7 @@ class MetadataTest(unittest.TestCase):
         fixture = support.load_fixture("small")
         generator = support.load_generator()
         support.install(generator, support.FakeGitHub(fixture), dt.date.fromisoformat(fixture["today"]))
+        generator.ctx.today = dt.date.fromisoformat(fixture["today"])
         self.assertEqual(set(generator.fetch_data(fixture["config"])), set(generator.DATA))
         for card in CARDS:
             self.assertLessEqual(set(card.data), set(generator.DATA), card.id)

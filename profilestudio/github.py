@@ -1,4 +1,5 @@
 """GitHub API: token, requests and the data the cards draw."""
+import datetime as dt
 import json
 import os
 import re
@@ -74,10 +75,8 @@ def profile_query(wanted):
     if "contributed_to" in wanted:
         for kind in REPOSITORY_KINDS:
             fields += f" {kind}(maxRepositories:100){{repository{{nameWithOwner isPrivate owner{{login}}}}}}"
-    if "contributions_all_time" in wanted:
-        fields += " contributionYears"
     return f"""query($login:String!){{user(login:$login){{followers{{totalCount}}
-            contributionsCollection{{totalPullRequestContributions{fields}
+            contributionsCollection{{totalPullRequestContributions contributionYears{fields}
               contributionCalendar{{totalContributions weeks{{contributionDays{{date contributionCount}}}}}}}}}}}}"""
 
 
@@ -115,13 +114,13 @@ def public_counts(login, names):
 YEARS_PER_QUERY = 5
 
 
-def fetch_year_calendars(login, years, today):
-    """{year: contribution calendar} for each of the years, several years per query."""
-    years, calendars = sorted(years), {}
+def fetch_year_calendars(login, years, until):
+    """{year: contribution calendar} for each of the years up to the day until, several years per query."""
+    years, calendars = sorted(y for y in years if y <= until.year), {}
     for start in range(0, len(years), YEARS_PER_QUERY):
         group = years[start:start + YEARS_PER_QUERY]
         fields = " ".join(
-            f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{min(f"{y}-12-31", today.isoformat())}T23:59:59Z")'
+            f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{min(f"{y}-12-31", until.isoformat())}T23:59:59Z")'
             "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}"
             for y in group)
         user = graphql(f"query YearCalendars($login:String!){{user(login:$login){{{fields}}}}}", {"login": login})["user"]
@@ -146,6 +145,12 @@ DATA = {
         "api": ["GraphQL user.contributionsCollection.contributionCalendar"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
     },
+    "history": {
+        "description": "By year with contributions, its contribution calendar; one request per five years.",
+        "api": ["GraphQL user.contributionsCollection.contributionYears",
+                "GraphQL user.contributionsCollection.contributionCalendar"],
+        "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
     "languages": {
         "description": "Bytes of code by language, over the same repositories as metrics.repos.",
         "api": ["GET /users/{login}/repos", "GET /repos/{repo}/languages"],
@@ -167,6 +172,10 @@ def fetch_data(cfg):
     user = graphql(profile_query(wanted), {"login": login})["user"]
     contrib = user["contributionsCollection"]
     calendar = contrib["contributionCalendar"]
+    # in a zone behind UTC, the calendar already holds days after today
+    last = max((d["date"] for w in calendar["weeks"] for d in w["contributionDays"]), default="")
+    until = max(ctx.today, dt.date.fromisoformat(last)) if last else ctx.today
+    history = fetch_year_calendars(login, contrib["contributionYears"], until)
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
@@ -197,8 +206,7 @@ def fetch_data(cfg):
     if "contributed_to" in wanted:
         metrics["contributed_to"] = other_repositories(contrib, login)
     if "contributions_all_time" in wanted:
-        years = fetch_year_calendars(login, contrib["contributionYears"], ctx.today)
-        metrics["contributions_all_time"] = sum(c["totalContributions"] for c in years.values())
+        metrics["contributions_all_time"] = sum(c["totalContributions"] for c in history.values())
 
     names = set()
     if "merged_pr_ratio" in wanted:
@@ -219,4 +227,4 @@ def fetch_data(cfg):
             "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
             "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
         })
-    return {"metrics": metrics, "calendar": calendar, "languages": languages, "projects": projects}
+    return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects}

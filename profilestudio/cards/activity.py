@@ -17,20 +17,51 @@ def level(n, mx):
     return 1 if r <= 0.25 else 2 if r <= 0.5 else 3 if r <= 0.75 else 4
 
 
-def current_streak(counts):
-    """Days in a row with contributions up to today. Today without any yet does not break it."""
-    days = list(counts)
-    if days and days[-1] == 0:  # the day is not over
-        days.pop()
-    n = 0
-    for c in reversed(days):
-        if c == 0:
-            break
-        n += 1
-    return n
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")  # as date.weekday()
 
 
-def build_activity(cfg, calendar):
+def skip_day_errors(cfg):
+    """What is wrong with "streak_skip_days", as (path, message) pairs."""
+    days = cfg.get("streak_skip_days")
+    path = "streak_skip_days"
+    if not isinstance(days, list) or any(d not in WEEKDAYS for d in days):
+        yield path, f"{path}: {days!r} must be a list of: {', '.join(WEEKDAYS)}."
+    elif len(set(days)) != len(days):
+        yield path, f"{path}: {days!r} repeats a day."
+    elif len(days) == len(WEEKDAYS):
+        yield path, f"{path}: all seven days are excluded; leave at least one."
+
+
+def daily_counts(*calendars):
+    """{date: contributions} of the calendars together. A day in two of them counts once."""
+    counts = {}
+    for calendar in calendars:
+        for week in calendar["weeks"]:
+            for d in week["contributionDays"]:
+                day = dt.date.fromisoformat(d["date"])
+                counts[day] = max(counts.get(day, 0), d["contributionCount"])
+    return counts
+
+
+def streaks(counts, today, skip=()):
+    """(current, longest) streak, in days with contributions up to today.
+
+    A day without any ends the streak, unless it is today, which is not over, or its weekday is in
+    skip (0 is Monday). Days missing from counts have none; days after today are left out.
+    """
+    run = longest = 0
+    day = min((d for d, n in counts.items() if n > 0), default=today + dt.timedelta(days=1))
+    while day <= today:
+        if counts.get(day, 0) > 0:
+            run += 1
+            longest = max(longest, run)
+        elif day != today and day.weekday() not in skip:
+            run = 0
+        day += dt.timedelta(days=1)
+    return run, longest
+
+
+def build_activity(cfg, calendar, history):
     weeks, total = calendar["weeks"][-52:], calendar["totalContributions"]
     top, ph = PX, 258
     h = top + ph + 16 + M
@@ -56,11 +87,8 @@ def build_activity(cfg, calendar):
                 f'<title>{d["date"]}: {d["contributionCount"]}</title></rect>'
             )
     active = sum(1 for w in weeks if sum(d["contributionCount"] for d in w["contributionDays"]) > 0)
-    streak = best = 0
-    for n in counts:
-        streak = streak + 1 if n > 0 else 0
-        best = max(best, streak)
-    current = current_streak(counts)
+    current, best = streaks(daily_counts(*history.values(), calendar), ctx.today,
+                            {WEEKDAYS.index(d) for d in cfg["streak_skip_days"]})
     col = IW // 4
     sy = y0 + 7 * (cell + gap) + 36
     stats = [
@@ -86,5 +114,11 @@ ACTIVITY_CARD = Card(
     build=build_activity,
     readme=activity_readme,
     section="h_activity",
-    data=("calendar",),
+    data=("calendar", "history"),
+    check=skip_day_errors,
+    options={
+        "streak_skip_days": {"type": "array", "items": {"enum": list(WEEKDAYS)}, "uniqueItems": True,
+                             "maxItems": 6, "default": [],
+                             "description": "Weekdays that do not break a streak when they have no contributions."},
+    },
 )

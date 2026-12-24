@@ -6,6 +6,7 @@ from .cards.projects import PROJECTS_CARD
 from .cards.languages import LANGUAGES_CARD
 from .cards.toolkit import TOOLKIT_CARD
 from .cards.activity import ACTIVITY_CARD
+from .clock import parse_zone
 from .hints import suggestion
 from .strings import STRINGS
 from .styles import COLOR, ROLES, SCHEMES, accent_errors, override_errors
@@ -37,6 +38,10 @@ def general_errors(cfg):
         yield "theme", f"Unknown theme {theme!r}; use one of: {', '.join(THEMES)}.{suggestion(theme, THEMES)}"
     yield from accent_errors(cfg["accent"])
     yield from override_errors(cfg["theme_overrides"])
+    try:
+        parse_zone(cfg["timezone"])
+    except ValueError as error:
+        yield "timezone", str(error)
 
 
 GENERAL_CHECK = general_errors
@@ -57,6 +62,9 @@ GENERAL_OPTIONS = {  # written like Card.options
     "host": {"type": ["string", "null"], "default": None,
              "description": "Host of the terminal title bar. Default: the distribution of the accent, or github."},
     "lang": {"type": "string", "enum": list(STRINGS), "default": "en", "description": "Language of the cards."},
+    "timezone": {"type": "string", "default": "UTC",
+                 "description": 'Zone that decides which day is today: an IANA name ("America/Santiago") or a '
+                                'fixed offset ("-03:00").'},
     "theme_overrides": {
         "type": ["object", "null"], "default": None, "description": "Changes to the colors of the theme.",
         "additionalProperties": False, "patternProperties": NOTES,

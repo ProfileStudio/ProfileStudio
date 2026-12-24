@@ -15,6 +15,6 @@
 
 ## Consistency
 
-<img src="assets/consistency-signal.svg?v=02bbe20b" width="100%" alt="Contribution activity">
+<img src="assets/consistency-signal.svg?v=437c2722" width="100%" alt="Contribution activity">
 
 <p align="right"><a href="https://github.com/ProfileStudio/ProfileStudio"><img src="assets/made-with.svg?v=37f38b3e" height="26" alt="Made with ProfileStudio" title="Made with ProfileStudio"></a></p>

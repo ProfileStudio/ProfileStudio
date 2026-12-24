@@ -52,6 +52,7 @@ VALID = {
     "link with a null label": {"links": [{"type": "blog", "url": "HTTPS://example.com", "label": None, "_n": 1}]},
     "brand logos": {"toolkit_icons": "brand"},
     "extra keys in a project": {"projects": project(homepage="https://example.com")},
+    "rest days and an offset": {"streak_skip_days": ["saturday", "sunday"], "timezone": "-03:00"},
 }
 
 INVALID = {  # name: (changes, the path its message starts with or holds)
@@ -80,6 +81,11 @@ INVALID = {  # name: (changes, the path its message starts with or holds)
     "link without url": ({"links": [{"type": "blog"}]}, "links[0]"),
     "short fetch row": ({"fetch": [["os"]]}, "fetch[0]"),
     "section without html": ({"extra_sections": [{"heading": "Talks"}]}, "extra_sections[0].html"),
+    "zone that is not text": ({"timezone": 5}, "timezone"),
+    "unknown weekday": ({"streak_skip_days": ["funday"]}, "streak_skip_days"),
+    "repeated day": ({"streak_skip_days": ["sunday", "sunday"]}, "streak_skip_days"),
+    "every day excluded": ({"streak_skip_days": ["monday", "tuesday", "wednesday", "thursday", "friday",
+                                                 "saturday", "sunday"]}, "streak_skip_days"),
 }
 
 
@@ -194,6 +200,13 @@ class PublishedSchemaTest(unittest.TestCase):
     def test_it_is_up_to_date(self):
         diff = build_schema.schema_difference(build_schema.schema_text())
         self.assertEqual(diff, [], "Run `python tools/build_schema.py`:\n" + "\n".join(diff[:40]))
+
+    def test_repeated_items(self):
+        schema = {"type": "array", "uniqueItems": True}
+        self.assertEqual(list(schema_errors([1, True, "1", [1], {"a": 1}], schema, "x")), [])
+        for value in (["a", "a"], [1, 1.0], [{"a": 1}, {"a": 1}]):
+            with self.subTest(value=value):
+                self.assertEqual([path for path, _ in schema_errors(value, schema, "x")], ["x"])
 
     def test_the_check_notices_a_hand_edit(self):
         with tempfile.TemporaryDirectory() as tmp:
