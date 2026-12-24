@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/ProfileStudio/ProfileStudio/main/schema/profile.schema.json",
   "_help": "See reference/configuration.md for every key. Keys starting with _ are ignored; delete them before publishing.",
   "login": "your-login",
   "name": "Your Name",

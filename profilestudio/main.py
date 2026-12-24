@@ -11,20 +11,18 @@ Writes assets/*.svg, README.md (unless "readme": false) and preview.html (local 
 """
 import argparse
 import datetime as dt
-import json
-import sys
 from pathlib import Path
 
 from .state import ctx
 from .strings import STRINGS
-from .themes import ACCENTS, DEFAULT_ACCENT, DISTRO_HOSTS, THEMES
-from .styles import custom_accent, load_overrides, palette_report
+from .themes import ACCENTS, DEFAULT_ACCENT, DISTRO_HOSTS
+from .styles import custom_accent, is_own_accent, load_overrides, palette_report
 from .langs import lang_segments
 from .github import fetch_data, get_token
 from .badge import build_badge
 from .registry import CARDS, option_defaults
-from .cards.links import check_links, remove_stale_links
-from .cards.signal import check_tiles
+from .validate import load_profile
+from .cards.links import remove_stale_links
 from .readme import build_preview, build_readme
 
 LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
@@ -42,21 +40,14 @@ def main():
     ctx.root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parent.parent
     ctx.assets = ctx.root / "assets"
 
-    cfg = json.loads((ctx.root / "data" / "profile.json").read_text(encoding="utf-8-sig"))  # tolerates a BOM
+    cfg = load_profile(ctx.root / "data" / "profile.json")  # every mistake stops here, before any request
     for key, value in option_defaults().items():
         cfg[key] = cfg.get(key, value)
     ctx.theme = cfg["theme"]
-    if ctx.theme not in THEMES:
-        sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
-    check_tiles(cfg["tiles"])
-    check_links(cfg["links"])  # before anything is requested
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
-    if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
+    if is_own_accent(ctx.accent):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors
         ctx.accent = "custom"
-    if ctx.accent not in ACCENTS:
-        sys.exit(f"Unknown accent {ctx.accent!r}; use one of: {', '.join(ACCENTS)}, a color like \"#ff6600\", "
-                 'or {"light": "#...", "dark": "#..."}')
     ctx.overrides = load_overrides(cfg["theme_overrides"])  # level 2: colors of a built-in theme
     ctx.scheme = ctx.overrides.get("color_scheme", "auto")
     for warning in palette_report():
@@ -86,7 +77,7 @@ def main():
     if cfg["readme"]:
         build_readme(cfg)
         print("  README.md")
-    build_preview()
+    build_preview(cfg)
     print("  preview.html")
 
 

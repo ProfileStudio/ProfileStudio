@@ -244,6 +244,19 @@ cp <skill>/templates/gitignore .gitignore
 python3 scripts/generate.py
 ```
 
+Every `data/profile.json` you write starts with
+`"$schema": "https://raw.githubusercontent.com/ProfileStudio/ProfileStudio/main/schema/profile.schema.json"`,
+so their editor can check it; keep that line, and add it to a profile that lacks it when you update
+one.
+
+The generator checks the whole file before it calls GitHub. When it stops with
+`data/profile.json has N errors:`, each line starts with the path or the key to fix
+(`projects[2].kind` is the third project) and often ends with `Did you mean ...?`. Fix all of them
+in one edit and run it again. Fix mistakes of form yourself (a misspelled key); when the fix would
+change what they chose (a metric that does not exist, an image that is missing, an unknown key that
+holds content), ask. A profile made with an older generator may now stop on a key that used to be
+ignored.
+
 `gh repo create` makes a public repository: ask before running it. GitHub shows the README of a
 public repository named exactly like the account on the profile page.
 

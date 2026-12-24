@@ -34,6 +34,34 @@ def image_info(raw):
     raise ValueError("portrait must be a JPEG, PNG or WebP file")
 
 
+def header_errors(cfg):
+    """The image files of the header: they must exist and be readable before anything is requested."""
+    portrait, frames, width = cfg.get("portrait"), cfg.get("portrait_frames"), cfg.get("portrait_width")
+    if not portrait or not isinstance(portrait, str):
+        return
+    if not (ctx.root / portrait).is_file():
+        yield "portrait", f"portrait: there is no file {portrait!r} in {ctx.root}."
+    else:
+        try:
+            mime = image_info((ctx.root / portrait).read_bytes())[0]
+        except (ValueError, IndexError):
+            yield "portrait", f"portrait: {portrait!r}: portrait must be a JPEG, PNG or WebP file."
+        else:
+            if mime != "image/jpeg" and width is None:
+                yield "portrait_width", "portrait_width: a transparent portrait needs a width; use a number or leave it out."
+    if frames and isinstance(frames, str):
+        if not (ctx.root / frames).is_file():
+            yield "portrait_frames", f"portrait_frames: there is no file {frames!r} in {ctx.root}."
+            return
+        try:
+            anim = json.loads((ctx.root / frames).read_text(encoding="utf-8-sig"))
+            valid = anim["frame_w"] > 0 and anim["frame_h"] > 0 and sum(anim["durations"]) > 0
+        except (ValueError, KeyError, TypeError):
+            valid = False
+        if not valid:
+            yield "portrait_frames", f"portrait_frames: {frames!r} is not a JSON written by scripts/frames.py."
+
+
 def header_title(cfg):
     name, handle = cfg["name"], ctx.login
     if ctx.theme == "crt":
@@ -221,17 +249,19 @@ HEADER_CARD = Card(
     name="Header",
     build=build_header,
     readme=header_readme,
+    check=header_errors,
     options={
         "name": {"type": "string", "description": "Display name."},
         "role": {"type": "string", "description": "One line under the name."},
         "bio": {"type": "string", "description": "Two or three short sentences, about 180 characters."},
         "pills": {"type": "array", "items": {"type": "string"}, "description": "4 to 6 short tags under the bio."},
-        "portrait": {"type": "string", "default": None,
+        "portrait": {"type": ["string", "null"], "default": None,
                      "description": "Image for the right side: a path from the root of the repository."},
-        "portrait_frames": {"type": "string", "default": None,
+        "portrait_frames": {"type": ["string", "null"], "default": None,
                             "description": "JSON of scripts/frames.py: animates the portrait, a sprite sheet."},
-        "portrait_width": {"type": "number", "default": 380, "description": "Width in px of a transparent portrait."},
-        "fetch": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "default": [],
+        "portrait_width": {"type": ["number", "null"], "default": 380, "description": "Width in px of a transparent portrait."},
+        "fetch": {"type": ["array", "null"], "default": [],
+                  "items": {"type": "array", "items": {"type": ["string", "number"]}, "minItems": 2, "maxItems": 2},
                   "description": "[key, value] rows of the info panel, used without a portrait."},
     },
 )

@@ -106,18 +106,20 @@ PROJECTS_CARD = Card(
     data=("projects",),
     options={
         "projects": {
-            "type": "array", "description": "Featured repositories, best with exactly 4.",
+            "type": "array", "minItems": 1, "description": "Featured repositories, best with exactly 4.",
             "items": {
                 "type": "object",
                 "required": ["repo", "title", "label", "desc", "stack", "status", "kind"],
                 "properties": {
-                    "repo": {"type": "string", "description": "owner/name; may belong to an organization."},
+                    "repo": {"type": "string", "pattern": "^[^/]+/[^/]+$",
+                             "description": "owner/name; may belong to an organization."},
                     "title": {"type": "string", "description": "Display name."},
                     "label": {"type": "string", "description": "Small caps line above the title."},
                     "desc": {"type": "string", "description": "About 150 characters."},
                     "stack": {"type": "array", "items": {"type": "string"}, "description": "4 short items."},
                     "status": {"type": "string", "description": "Footer line, under about 28 characters."},
-                    "kind": {"enum": ["prod", "proto"], "description": "Color of the status dot."},
+                    "kind": {"type": "string", "enum": ["prod", "proto"],
+                             "description": "Color of the status dot: prod (in production) or proto (prototype)."},
                 },
             },
         },

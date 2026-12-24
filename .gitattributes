@@ -3,3 +3,5 @@ tests/fixtures/** text eol=lf
 tests/snapshots/** text eol=lf
 # Written by tools/build_generator.py with the same bytes everywhere; GitHub collapses it in diffs.
 plugin/skills/github-profile/scripts/generate.py text eol=lf linguist-generated
+# Written by tools/build_schema.py.
+schema/profile.schema.json text eol=lf linguist-generated
