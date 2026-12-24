@@ -17,12 +17,13 @@ def readme_text(cfg):
     """README.md built from profile.json, so texts live in one place."""
     out, section = [], ""
     for card in CARDS:
+        lines = card.readme(cfg)
+        if not lines:  # a card may have nothing to show: no heading for it either
+            continue
         if card.section != section:
             section = card.section
             out += [f"## {ctx.text[section]}", ""]
-        lines = card.readme(cfg)
-        if lines:  # a card may have nothing to show
-            out += [*lines, ""]
+        out += [*lines, ""]
     for extra in cfg["extra_sections"]:  # content kept from the previous README
         out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
     badge = cfg["made_with"]
@@ -58,6 +59,8 @@ a{color:inherit}
 def build_preview(cfg):
     """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
     def inline(m):
+        if not (ctx.root / m.group(1)).is_file():  # "readme": false, and a card that is gone
+            return m.group(0)
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 

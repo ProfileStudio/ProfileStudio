@@ -3,6 +3,7 @@ from .cards.header import HEADER_CARD
 from .cards.links import LINKS_CARD
 from .cards.signal import SIGNAL_CARD
 from .cards.projects import PROJECTS_CARD
+from .cards.notable import NOTABLE_CARD
 from .cards.languages import LANGUAGES_CARD
 from .cards.toolkit import TOOLKIT_CARD
 from .cards.activity import ACTIVITY_CARD
@@ -17,6 +18,7 @@ CARDS = (
     LINKS_CARD,
     SIGNAL_CARD,
     PROJECTS_CARD,
+    NOTABLE_CARD,
     LANGUAGES_CARD,
     TOOLKIT_CARD,
     ACTIVITY_CARD,

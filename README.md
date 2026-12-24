@@ -54,6 +54,10 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
   level from your public activity, off by default.
 - **Selected work**: four project cards with description, stack, status, commit count, last push
   and language split.
+- **Notable contributions**, off by default: public repositories of other owners with your merged
+  pull requests or commits, by stars (`"notable_contributions": true`;
+  [details](plugin/skills/github-profile/reference/configuration.md#notable-contributions)). Idea
+  from the `notable` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
 - **Language stack** by bytes of code, and your **toolkit** grouped by area, with each tool's logo.
 - **Contribution heatmap** for the last 52 weeks, with active weeks, current streak and longest
   streak ever. Set `timezone` (`America/Santiago` or `-03:00`) so "today" is your day, and

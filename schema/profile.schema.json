@@ -608,6 +608,47 @@
         }
       }
     },
+    "notable_contributions": {
+      "type": [
+        "boolean",
+        "object",
+        "null"
+      ],
+      "default": false,
+      "description": "Card with the public repositories of other owners where you have merged pull requests or commits, by stars. true or {} turns it on.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "max": {
+          "type": "number",
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "default": 5,
+          "description": "Repositories shown at most."
+        },
+        "exclude": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^[^/\\s]+(/[^/\\s]+)?$"
+          },
+          "description": "Owners or owner/name to leave out, such as an organization of yours."
+        }
+      }
+    },
     "languages_ignore": {
       "type": "array",
       "items": {

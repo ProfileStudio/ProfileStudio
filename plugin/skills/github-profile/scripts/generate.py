@@ -120,6 +120,10 @@ STRINGS = {
         "made_with": "made with", "made_alt": "Made with ProfileStudio",
         "link_website": "Website", "link_blog": "Blog", "link_email": "Email", "link_portfolio": "Portfolio",
         "link_link": "Link",
+        "h_notable": "Contributions", "notable_title": "Open source contributions",
+        "notable_sub": "Public repositories of others, by stars", "notable_cmd": "oss --contributions",
+        "notable_pr": "{n} merged PR", "notable_prs": "{n} merged PRs", "notable_commits": "commits",
+        "notable_more": "{n} more",
     },
     "es": {
         "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
@@ -143,6 +147,10 @@ STRINGS = {
         "made_with": "hecho con", "made_alt": "Hecho con ProfileStudio",
         "link_website": "Sitio web", "link_blog": "Blog", "link_email": "Correo", "link_portfolio": "Portafolio",
         "link_link": "Enlace",
+        "h_notable": "Contribuciones", "notable_title": "Contribuciones open source",
+        "notable_sub": "Repositorios públicos de otros, por estrellas", "notable_cmd": "oss --contributions",
+        "notable_pr": "{n} PR fusionado", "notable_prs": "{n} PR fusionados", "notable_commits": "commits",
+        "notable_more": "{n} más",
     },
 }
 
@@ -887,18 +895,69 @@ def public_counts(login, names):
 YEARS_PER_QUERY = 5
 
 
-def fetch_year_calendars(login, years, until):
-    """{year: contribution calendar} for each of the years up to the day until, several years per query."""
+COMMIT_REPOSITORIES = (" commitContributionsByRepository(maxRepositories:100)"
+                       "{repository{nameWithOwner stargazerCount isPrivate owner{login}}}")
+
+
+def fetch_year_calendars(login, years, until, commit_repos=None):
+    """{year: contribution calendar} for each of the years up to the day until, several years per query.
+
+    commit_repos: a list to fill with the repositories committed to in those years, asked in the same queries.
+    """
     years, calendars = sorted(y for y in years if y <= until.year), {}
     for start in range(0, len(years), YEARS_PER_QUERY):
         group = years[start:start + YEARS_PER_QUERY]
         fields = " ".join(
             f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{min(f"{y}-12-31", until.isoformat())}T23:59:59Z")'
-            "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}"
+            "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}"
+            + (COMMIT_REPOSITORIES if commit_repos is not None else "") + "}"
             for y in group)
         user = graphql(f"query YearCalendars($login:String!){{user(login:$login){{{fields}}}}}", {"login": login})["user"]
         calendars.update({y: user[f"y{y}"]["contributionCalendar"] for y in group})
+        if commit_repos is not None:
+            for y in group:
+                commit_repos += [c["repository"] for c in user[f"y{y}"]["commitContributionsByRepository"]]
     return calendars
+
+
+SEARCH_LIMIT = 1000  # results GitHub returns for one search, 100 per page
+EXTERNAL_PULLS = ("query ExternalPulls($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after)"
+                  "{issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest"
+                  "{repository{nameWithOwner stargazerCount isPrivate owner{login}}}}}}")
+
+
+def merged_elsewhere(login):
+    """The repository of every merged public pull request of the user outside their account, newest first."""
+    query = f"author:{login} is:pr is:public is:merged -user:{login} sort:created-desc"
+    repos, after = [], None
+    while True:
+        found = graphql(EXTERNAL_PULLS, {"q": query, "after": after})["search"]
+        repos += [(node or {}).get("repository") for node in found["nodes"]]
+        if not found["pageInfo"]["hasNextPage"]:
+            break
+        after = found["pageInfo"]["endCursor"]
+    if found["issueCount"] > SEARCH_LIMIT:
+        print(f"  note: {found['issueCount']} merged pull requests elsewhere; GitHub lists only the newest "
+              f"{SEARCH_LIMIT}, so their counts are a minimum")
+    return repos
+
+
+def external_repositories(login, merged, committed):
+    """Public repositories of other owners, by stars: [{"name", "stars", "prs"}].
+
+    merged: one repository per merged pull request. committed: repositories with commits, repeats allowed.
+    A repository that GitHub no longer returns is None.
+    """
+    found = {}
+    for repos, pull in ((merged, 1), (committed, 0)):
+        for repo in repos:
+            owner = ((repo or {}).get("owner") or {}).get("login")
+            if not owner or repo["isPrivate"] or owner.lower() == login.lower():
+                continue
+            entry = found.setdefault(repo["nameWithOwner"].lower(),
+                                     {"name": repo["nameWithOwner"], "stars": repo["stargazerCount"], "prs": 0})
+            entry["prs"] += pull
+    return sorted(found.values(), key=lambda r: (-r["stars"], -r["prs"], r["name"].lower()))
 
 
 # What fetch_data() returns, for the `data` of each card.
@@ -912,6 +971,13 @@ DATA = {
         "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GraphQL search",
                 "GET /users/{login}/repos"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
+    "external": {
+        "description": "Public repositories of other owners with merged pull requests (all time, the newest "
+                       "1000) or commits (every year, 100 repositories each): name, stars and prs, by stars. "
+                       "Empty unless notable_contributions is on.",
+        "api": ["GraphQL search", "GraphQL user.contributionsCollection.commitContributionsByRepository"],
+        "access": "Any personal token. Only public repositories.",
     },
     "calendar": {
         "description": "Contributions of the last year, by week and day.",
@@ -948,7 +1014,9 @@ def fetch_data(cfg):
     # in a zone behind UTC, the calendar already holds days after today
     last = max((d["date"] for w in calendar["weeks"] for d in w["contributionDays"]), default="")
     until = max(ctx.today, dt.date.fromisoformat(last)) if last else ctx.today
-    history = fetch_year_calendars(login, contrib["contributionYears"], until)
+    committed = [] if cfg.get("notable_contributions") not in (None, False) else None  # {} turns the card on too
+    history = fetch_year_calendars(login, contrib["contributionYears"], until, committed)
+    external = [] if committed is None else external_repositories(login, merged_elsewhere(login), committed)
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
@@ -1000,7 +1068,8 @@ def fetch_data(cfg):
             "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
             "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
         })
-    return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects}
+    return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects,
+            "external": external}
 
 
 # ───────────────────────── profilestudio/icons.py ─────────────────────────
@@ -2423,6 +2492,134 @@ PROJECTS_CARD = Card(
 )
 
 
+# ───────────────────────── profilestudio/cards/notable.py ─────────────────────────
+# Notable contributions: public repositories of other owners the user contributed to, by stars.
+#
+# Off by default. The idea comes from the notable plugin of metrics (MIT).
+# See openspec/changes/add-notable-contributions-card/design.md.
+
+NOTABLE_FILE = "notable-contributions.svg"
+NOTABLE_MARK = "<metadata>profilestudio:notable</metadata>"  # only a file with it is deleted or shown
+NOTABLE_ROWS = 5  # by default
+NOTABLE_MAX_ROWS = 10
+NOTABLE_SIZE = 13.5  # font size of the rows
+
+
+def notable_label(prs):
+    if not prs:
+        return ctx.text["notable_commits"]  # counted by commits: "0 merged PRs" would read as a failure
+    return ctx.text["notable_pr" if prs == 1 else "notable_prs"].format(n=prs)
+
+
+def notable_width(text):
+    if mono() or ctx.theme in ("vim", "handheld", "crt", "sql"):  # the widest monospace estimate
+        return len(text) * NOTABLE_SIZE * 0.62
+    return icon_chip_text_width(text, NOTABLE_SIZE)
+
+
+def notable_cut(text, width):
+    """text, or its start and three dots, no wider than width ("…" differs too much between fonts)."""
+    if notable_width(text) <= width:
+        return text
+    while text and notable_width(text + "...") > width:
+        text = text[:-1]
+    return text + "..."
+
+
+def notable_name(name, width):
+    """owner/repository within width: a long owner gives way first, so the repository stays readable."""
+    if notable_width(name) <= width:
+        return name
+    owner, repo = name.split("/", 1)
+    short = notable_cut(owner, max(width - notable_width("/" + repo), notable_width("abcdefgh...")))
+    return notable_cut(f"{short}/{repo}", width)
+
+
+def notable_rows(cfg, external):
+    option = cfg["notable_contributions"]
+    if option in (None, False):  # {} turns the card on too
+        return []
+    option = option if isinstance(option, dict) else {}
+    out = {name.lower() for name in option.get("exclude", ())}
+    rows = [r for r in external if r["name"].lower() not in out and r["name"].split("/")[0].lower() not in out]
+    return rows[:int(option.get("max", NOTABLE_ROWS))]
+
+
+def notable_alt(rows):
+    """Short text for screen readers: the first three repositories."""
+    names = ", ".join(r["name"] for r in rows[:3])
+    if len(rows) > 3:
+        names += ", " + ctx.text["notable_more"].format(n=len(rows) - 3)
+    return f"{ctx.text['notable_title']}: {names}"
+
+
+def notable_file_is_ours():
+    path = ctx.assets / NOTABLE_FILE
+    return path.is_file() and NOTABLE_MARK.encode() in path.read_bytes()
+
+
+def build_notable(cfg, external):
+    rows = notable_rows(cfg, external)
+    if not rows:  # no contributions elsewhere, or turned off: the image of an earlier run goes
+        if notable_file_is_ours():
+            (ctx.assets / NOTABLE_FILE).unlink()
+            print(f"  removed assets/{NOTABLE_FILE}")
+        return {}
+    top, step = PX, 32
+    ph = 92 + (len(rows) - 1) * step + 28
+    h = top + ph + 16 + M
+    defs, body = shell(W, h, title=window_title("contributions", ctx.text["notable_title"], "oss — contributions"))
+    body += titles(top, ctx.text["notable_title"], ctx.text["notable_sub"], ctx.text["notable_cmd"],
+                   ident="notableContributions", name="contributions", cell=3)
+    labels = [notable_label(r["prs"]) for r in rows]
+    right = W - IX
+    stars_right = right - max(notable_width(x) for x in labels) - 28
+    name_x = IX + 20
+    # "★" is wider in some fonts than the estimate of a character: one more em for it
+    stars_left = stars_right - max(notable_width(str(r["stars"])) for r in rows) - 2 * NOTABLE_SIZE
+    for i, (row, label) in enumerate(zip(rows, labels)):
+        y = top + 92 + i * step
+        if i:
+            body += f'<line x1="{IX}" y1="{y - 20}.5" x2="{right}" y2="{y - 20}.5" class="sep" stroke-width="1"/>'
+        body += f'<circle cx="{IX + 6}" cy="{y - 4}" r="4" class="ac"/>'
+        body += t(name_x, y, notable_name(row["name"], stars_left - name_x - 16), NOTABLE_SIZE, "t1", mono=mono())
+        body += t(stars_right, y, f"★ {row['stars']}", NOTABLE_SIZE, "t1", anchor="end", mono=mono())
+        body += t(right, y, label, NOTABLE_SIZE, "t2", anchor="end", mono=mono())
+    return {NOTABLE_FILE: svg(W, h, notable_alt(rows), NOTABLE_MARK + body, defs)}
+
+
+def notable_readme(cfg):
+    if cfg["notable_contributions"] in (None, False) or not notable_file_is_ours():
+        return []
+    title = re.search(r"<title>(.*?)</title>", (ctx.assets / NOTABLE_FILE).read_text(encoding="utf-8"), re.S)
+    return [image(NOTABLE_FILE, html.unescape(title.group(1)))]
+
+
+NOTABLE_CARD = Card(
+    id="notable",
+    name="Notable contributions",
+    build=build_notable,
+    readme=notable_readme,
+    section="h_notable",
+    data=("external",),
+    options={
+        "notable_contributions": {
+            "type": ["boolean", "object", "null"], "default": False,
+            "description": "Card with the public repositories of other owners where you have merged pull "
+                           "requests or commits, by stars. true or {} turns it on.",
+            "additionalProperties": False, "patternProperties": {"^_": {}},
+            "properties": {
+                "max": {"type": "number", "enum": list(range(1, NOTABLE_MAX_ROWS + 1)), "default": NOTABLE_ROWS,
+                        "description": "Repositories shown at most."},
+                "exclude": {"type": "array", "default": [],
+                            "items": {"type": "string", "pattern": r"^[^/\s]+(/[^/\s]+)?$"},
+                            "description": "Owners or owner/name to leave out, such as an organization of yours."},
+            },
+        },
+    },
+)
+
+
 # ───────────────────────── profilestudio/cards/languages.py ─────────────────────────
 # Language stack: the languages of the public repositories, weighted by code.
 
@@ -2663,6 +2860,7 @@ CARDS = (
     LINKS_CARD,
     SIGNAL_CARD,
     PROJECTS_CARD,
+    NOTABLE_CARD,
     LANGUAGES_CARD,
     TOOLKIT_CARD,
     ACTIVITY_CARD,
@@ -2932,12 +3130,13 @@ def readme_text(cfg):
     """README.md built from profile.json, so texts live in one place."""
     out, section = [], ""
     for card in CARDS:
+        lines = card.readme(cfg)
+        if not lines:  # a card may have nothing to show: no heading for it either
+            continue
         if card.section != section:
             section = card.section
             out += [f"## {ctx.text[section]}", ""]
-        lines = card.readme(cfg)
-        if lines:  # a card may have nothing to show
-            out += [*lines, ""]
+        out += [*lines, ""]
     for extra in cfg["extra_sections"]:  # content kept from the previous README
         out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
     badge = cfg["made_with"]
@@ -2973,6 +3172,8 @@ a{color:inherit}
 def build_preview(cfg):
     """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
     def inline(m):
+        if not (ctx.root / m.group(1)).is_file():  # "readme": false, and a card that is gone
+            return m.group(0)
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
