@@ -121,6 +121,21 @@ GitHub muestra en tu perfil el README de un repositorio público con el mismo no
 Todas las opciones están en
 [`configuration.md`](plugin/skills/github-profile/reference/configuration.md) (en inglés).
 
+### Autocompletado y revisión
+
+El ejemplo empieza con una línea `$schema` que apunta a
+[`profile.schema.json`](schema/profile.schema.json), así que VS Code y otros editores sugieren
+claves y valores y subrayan los errores mientras escribes. El generador comprueba las mismas reglas
+antes de pedirle nada a GitHub y muestra todos los problemas de una vez (los mensajes están en
+inglés):
+
+```
+data/profile.json has 3 errors:
+  - Unknown theme 'termial'; use one of: terminal, editor, ... Did you mean 'terminal'?
+  - tiels: unknown key. Did you mean 'tiles'?
+  - projects[2].kind: unknown value 'production'; use one of: prod, proto. Did you mean 'prod'?
+```
+
 ### Cabecera animada desde un GIF
 
 Requiere Pillow (`python3 -m pip install --user pillow`).
@@ -228,6 +243,7 @@ plugin/skills/github-profile/
 action.yml, action/                      la GitHub Action de actualización
 profilestudio/                           código fuente del generador, un módulo por tarjeta
 tools/build_generator.py                 empaqueta profilestudio/ en generate.py
+schema/profile.schema.json               JSON Schema de profile.json, creado por tools/build_schema.py
 tests/                                   pruebas; consulta CONTRIBUTING.md (en inglés)
 ```
 

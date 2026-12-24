@@ -1,9 +1,9 @@
 """Profile signal: up to four numbers from GitHub, each on its tile, and an optional level."""
 import re
-import sys
 
 from ..card import Card, image
 from ..drawing import IW, IX, M, PX, W, bar, esc, fmt_full, svg, t, tile
+from ..hints import suggestion
 from ..state import ctx
 from ..styles import mono, retro
 from ..window import shell, titles, window_title
@@ -13,13 +13,17 @@ TILE_METRICS = ("repos", "contributions", "prs", "stars", "followers", "producti
                 "discussions_answered", "merged_pr_ratio", "contributed_to", "contributions_all_time")
 
 
-def check_tiles(tiles):
-    """Stops before any request when "tiles" cannot be drawn."""
-    unknown = [k for k in tiles if k not in TILE_METRICS]
-    if unknown:
-        sys.exit(f"tiles: unknown {unknown}; use {', '.join(TILE_METRICS)}.")
+def tile_errors(cfg):
+    """What is wrong with "tiles", as (path, message) pairs."""
+    tiles = cfg.get("tiles")
+    if not isinstance(tiles, list):
+        return
+    for i, tile_key in enumerate(tiles):
+        if tile_key not in TILE_METRICS:
+            yield f"tiles[{i}]", (f"tiles: unknown {[tile_key]}; use {', '.join(TILE_METRICS)}."
+                                  f"{suggestion(tile_key, TILE_METRICS)}")
     if len(tiles) > len(TILE_COLORS):
-        sys.exit(f"tiles: {len(tiles)} were given, at most {len(TILE_COLORS)} fit.")
+        yield "tiles", f"tiles: {len(tiles)} were given, at most {len(TILE_COLORS)} fit."
 
 
 def tile_value(key, value):
@@ -89,12 +93,13 @@ SIGNAL_CARD = Card(
     build=build_signal,
     readme=signal_readme,
     data=("metrics",),
+    check=tile_errors,
     options={
         "tiles": {"type": "array", "maxItems": 4,
-                  "items": {"enum": list(TILE_METRICS)},
+                  "items": {"type": "string", "enum": list(TILE_METRICS)},
                   "default": ["repos", "contributions", "prs", "production"],
                   "description": "The four numbers. production counts the projects whose kind is prod."},
-        "level": {"type": "boolean", "default": False,
+        "level": {"type": ["boolean", "null"], "default": False,
                   "description": "true adds an overall level from 1 to 10, computed from public activity."},
     },
 )

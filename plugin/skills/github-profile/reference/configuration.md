@@ -4,6 +4,29 @@ Everything the README shows comes from this file plus live GitHub data. Keys sta
 ignored, so they can hold notes (remove them before publishing). The file may be saved with or
 without a UTF-8 BOM.
 
+## Schema and validation
+
+Start the file with this line, and editors with JSON Schema support (VS Code, for one) suggest keys
+and values and underline mistakes:
+
+```json
+"$schema": "https://raw.githubusercontent.com/ProfileStudio/ProfileStudio/main/schema/profile.schema.json",
+```
+
+The generator checks the file against the same rules before it asks for a token or calls GitHub,
+plus what a schema cannot say (colors, link addresses, header image files, time zone names). It
+stops once, with every error and its path:
+
+```
+data/profile.json has 2 errors:
+  - tiels: unknown key. Did you mean 'tiles'?
+  - projects[2].kind: unknown value 'beta'; use one of: prod, proto.
+```
+
+`projects[2]` is the third project: positions start at 0. Required keys: `login`, `name`, `role`,
+`bio`, `pills`, `projects` (at least one) and `toolkit`. An unknown key at the top level, in
+`links` or in `theme_overrides` stops the run.
+
 ## Identity
 
 | Key | Type | Notes |

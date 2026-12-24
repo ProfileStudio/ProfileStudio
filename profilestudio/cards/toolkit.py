@@ -1,19 +1,22 @@
 """Toolkit: groups of tools as chips."""
-import sys
-
 from ..card import Card, image
 from ..drawing import IX, M, PX, W, draw_chips, layout_chips, svg, t
+from ..hints import suggestion
 from ..icons import brand_style, load_icons
 from ..state import ctx
 from ..styles import codey, mono
 from ..window import shell, titles, window_title
 
 
+def toolkit_errors(cfg):
+    mode = cfg.get("toolkit_icons")
+    if not (isinstance(mode, bool) or mode == "brand"):
+        yield "toolkit_icons", f'toolkit_icons: {mode!r} is not true, false or "brand".{suggestion(mode, ["brand"])}'
+
+
 def build_toolkit(cfg):
     groups = cfg["toolkit"]
     mode = cfg["toolkit_icons"]
-    if not (isinstance(mode, bool) or mode == "brand"):
-        sys.exit(f'toolkit_icons: {mode!r} is not true, false or "brand".')
     icons = load_icons([item for g in groups for item in g["items"]]) if mode else {}
     label_w, x0, right = 128, IX, W - IX
     top = PX
@@ -52,12 +55,15 @@ TOOLKIT_CARD = Card(
     build=build_toolkit,
     readme=toolkit_readme,
     section="h_tools",
+    check=toolkit_errors,
     options={
         "toolkit": {
             "type": "array", "description": "4 to 6 groups of tools.",
             "items": {"type": "object", "required": ["label", "items"],
-                      "properties": {"label": {"type": "string"},
-                                     "items": {"type": "array", "items": {"type": "string"}}}},
+                      "properties": {
+                          "label": {"type": "string", "description": "Name of the group, such as Backend."},
+                          "items": {"type": "array", "items": {"type": "string"},
+                                    "description": "Tools of the group; each shows its logo when it has one."}}},
         },
         "toolkit_icons": {
             "type": ["boolean", "string"], "enum": [True, False, "brand"], "default": True,

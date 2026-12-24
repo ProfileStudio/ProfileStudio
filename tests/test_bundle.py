@@ -144,7 +144,8 @@ class MetadataTest(unittest.TestCase):
 
     def test_keys_of_the_example_are_known(self):
         example = support.GENERATOR.parents[1] / "templates" / "profile.example.json"
-        keys = {key for key in json.loads(example.read_text(encoding="utf-8")) if not key.startswith("_")}
+        keys = {key for key in json.loads(example.read_text(encoding="utf-8"))
+                if key != "$schema" and not key.startswith("_")}
         self.assertEqual(keys - {*GENERAL_OPTIONS, *(key for card in CARDS for key in card.options)}, set())
 
     def test_sections_have_a_text_in_every_language(self):

@@ -118,6 +118,20 @@ A public repository named exactly like your account is shown on your profile pag
 Every option is documented in
 [`configuration.md`](plugin/skills/github-profile/reference/configuration.md).
 
+### Autocompletion and checks
+
+The example starts with a `$schema` line that points to
+[`profile.schema.json`](schema/profile.schema.json), so VS Code and other editors suggest keys and
+values and underline mistakes as you type. The generator checks the same rules before it asks GitHub
+for anything, and lists every problem at once:
+
+```
+data/profile.json has 3 errors:
+  - Unknown theme 'termial'; use one of: terminal, editor, ... Did you mean 'terminal'?
+  - tiels: unknown key. Did you mean 'tiles'?
+  - projects[2].kind: unknown value 'production'; use one of: prod, proto. Did you mean 'prod'?
+```
+
 ### Animated header from a GIF
 
 Needs Pillow (`python3 -m pip install --user pillow`).
@@ -221,6 +235,7 @@ plugin/skills/github-profile/
 action.yml, action/                      the refresh GitHub Action
 profilestudio/                           source of the generator, one module per card
 tools/build_generator.py                 bundles profilestudio/ into generate.py
+schema/profile.schema.json               JSON Schema of profile.json, written by tools/build_schema.py
 tests/                                   test suite; see CONTRIBUTING.md
 ```
 

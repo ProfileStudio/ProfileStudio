@@ -1,0 +1,675 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/ProfileStudio/ProfileStudio/main/schema/profile.schema.json",
+  "title": "ProfileStudio profile.json",
+  "description": "Texts and design choices of a GitHub profile made with ProfileStudio.",
+  "type": "object",
+  "required": [
+    "login",
+    "name",
+    "role",
+    "bio",
+    "pills",
+    "projects",
+    "toolkit"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": {
+      "description": "A note: keys starting with _ are ignored."
+    }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Address of this schema, for editors."
+    },
+    "login": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GitHub username; all live data is fetched for it."
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "terminal",
+        "editor",
+        "classic",
+        "win11",
+        "macos",
+        "ide",
+        "vim",
+        "notebook",
+        "handheld",
+        "crt",
+        "browser",
+        "sql",
+        "git"
+      ],
+      "default": "terminal",
+      "description": "Look of every card."
+    },
+    "accent": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "cyan",
+            "green",
+            "amber",
+            "magenta",
+            "ubuntu",
+            "arch",
+            "debian",
+            "fedora",
+            "mint",
+            "cachyos",
+            "vscode",
+            "win",
+            "mac",
+            "ide",
+            "notebook",
+            "browser",
+            "sql",
+            "git",
+            ""
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^(?=#|rgb|hsl)(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+        },
+        {
+          "type": "object",
+          "required": [
+            "light",
+            "dark"
+          ],
+          "properties": {
+            "light": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "dark": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "An accent name, a color like \"#ff6600\", or {\"light\", \"dark\"}. Default: the one of the theme."
+    },
+    "host": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null,
+      "description": "Host of the terminal title bar. Default: the distribution of the accent, or github."
+    },
+    "lang": {
+      "type": "string",
+      "enum": [
+        "en",
+        "es"
+      ],
+      "default": "en",
+      "description": "Language of the cards."
+    },
+    "timezone": {
+      "type": "string",
+      "default": "UTC",
+      "description": "Zone that decides which day is today: an IANA name (\"America/Santiago\") or a fixed offset (\"-03:00\")."
+    },
+    "theme_overrides": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "default": null,
+      "description": "Changes to the colors of the theme.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "color_scheme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "dark",
+            "light"
+          ],
+          "default": "auto",
+          "description": "auto follows the viewer; dark or light always draws that palette."
+        },
+        "light": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": {}
+          },
+          "properties": {
+            "background": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "border": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "titlebar": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "panel": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "panel_border": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "muted": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "lines": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "track": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "heatmap_empty": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data1": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data2": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data3": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data4": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "status_live": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "status_wip": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            }
+          },
+          "description": "Colors of the light palette, by role."
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": {}
+          },
+          "properties": {
+            "background": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "border": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "titlebar": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "panel": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "panel_border": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "muted": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "lines": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "track": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "heatmap_empty": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data1": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data2": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data3": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "data4": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "status_live": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            },
+            "status_wip": {
+              "type": "string",
+              "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+            }
+          },
+          "description": "Colors of the dark palette, by role."
+        },
+        "languages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\\([0-9.,%\\s]+\\))\\s*$"
+          },
+          "patternProperties": {
+            "^_": {}
+          },
+          "description": "Color of a language, such as {\"Python\": \"#d4d8de\"}."
+        },
+        "css": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[^<>]*$"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": {}
+              },
+              "properties": {
+                "both": {
+                  "type": "string",
+                  "pattern": "^[^<>]*$"
+                },
+                "light": {
+                  "type": "string",
+                  "pattern": "^[^<>]*$"
+                },
+                "dark": {
+                  "type": "string",
+                  "pattern": "^[^<>]*$"
+                }
+              }
+            }
+          ],
+          "description": "Extra CSS for the cards, without < or >."
+        }
+      }
+    },
+    "extra_sections": {
+      "type": "array",
+      "default": [],
+      "description": "Sections added to README.md after the cards.",
+      "items": {
+        "type": "object",
+        "required": [
+          "heading",
+          "html"
+        ],
+        "properties": {
+          "heading": {
+            "type": "string",
+            "description": "Title of the section."
+          },
+          "html": {
+            "type": "string",
+            "description": "Its content, written as it is."
+          }
+        }
+      }
+    },
+    "credits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "HTML lines at the bottom, such as art credits."
+    },
+    "made_with": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true,
+      "description": "Badge that links to the generator; false brings the footer line back."
+    },
+    "readme": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": true,
+      "description": "false leaves README.md as it is."
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name."
+    },
+    "role": {
+      "type": "string",
+      "description": "One line under the name."
+    },
+    "bio": {
+      "type": "string",
+      "description": "Two or three short sentences, about 180 characters."
+    },
+    "pills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "4 to 6 short tags under the bio."
+    },
+    "portrait": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null,
+      "description": "Image for the right side: a path from the root of the repository."
+    },
+    "portrait_frames": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null,
+      "description": "JSON of scripts/frames.py: animates the portrait, a sprite sheet."
+    },
+    "portrait_width": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "default": 380,
+      "description": "Width in px of a transparent portrait."
+    },
+    "fetch": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "default": [],
+      "items": {
+        "type": "array",
+        "items": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "[key, value] rows of the info panel, used without a portrait."
+    },
+    "links": {
+      "type": "array",
+      "default": [],
+      "description": "Contact and social links, shown as buttons under the header. An email address written here is public.",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "url"
+        ],
+        "additionalProperties": false,
+        "patternProperties": {
+          "^_": {}
+        },
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "website",
+              "blog",
+              "email",
+              "rss",
+              "portfolio",
+              "link",
+              "linkedin",
+              "github",
+              "gitlab",
+              "codeberg",
+              "x",
+              "bluesky",
+              "mastodon",
+              "threads",
+              "facebook",
+              "instagram",
+              "tiktok",
+              "youtube",
+              "twitch",
+              "discord",
+              "telegram",
+              "whatsapp",
+              "reddit",
+              "stackoverflow",
+              "devto",
+              "medium",
+              "hashnode",
+              "substack",
+              "kaggle",
+              "orcid",
+              "npm",
+              "nuget",
+              "kofi",
+              "patreon",
+              "buymeacoffee"
+            ],
+            "description": "The service; it chooses the icon and the default name."
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^([Hh][Tt][Tt][Pp][Ss]://|[Mm][Aa][Ii][Ll][Tt][Oo]:)\\S+$",
+            "description": "https:// or mailto: only."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name on the button."
+          }
+        }
+      }
+    },
+    "tiles": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "enum": [
+          "repos",
+          "contributions",
+          "prs",
+          "stars",
+          "followers",
+          "production",
+          "reviews",
+          "issues",
+          "discussions_answered",
+          "merged_pr_ratio",
+          "contributed_to",
+          "contributions_all_time"
+        ]
+      },
+      "default": [
+        "repos",
+        "contributions",
+        "prs",
+        "production"
+      ],
+      "description": "The four numbers. production counts the projects whose kind is prod."
+    },
+    "level": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": false,
+      "description": "true adds an overall level from 1 to 10, computed from public activity."
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Featured repositories, best with exactly 4.",
+      "items": {
+        "type": "object",
+        "required": [
+          "repo",
+          "title",
+          "label",
+          "desc",
+          "stack",
+          "status",
+          "kind"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^[^/]+/[^/]+$",
+            "description": "owner/name; may belong to an organization."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "label": {
+            "type": "string",
+            "description": "Small caps line above the title."
+          },
+          "desc": {
+            "type": "string",
+            "description": "About 150 characters."
+          },
+          "stack": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "4 short items."
+          },
+          "status": {
+            "type": "string",
+            "description": "Footer line, under about 28 characters."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "prod",
+              "proto"
+            ],
+            "description": "Color of the status dot: prod (in production) or proto (prototype)."
+          }
+        }
+      }
+    },
+    "languages_ignore": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Languages left out of this card and of the project bars. The card says which."
+    },
+    "toolkit": {
+      "type": "array",
+      "description": "4 to 6 groups of tools.",
+      "items": {
+        "type": "object",
+        "required": [
+          "label",
+          "items"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Name of the group, such as Backend."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tools of the group; each shows its logo when it has one."
+          }
+        }
+      }
+    },
+    "toolkit_icons": {
+      "type": [
+        "boolean",
+        "string"
+      ],
+      "enum": [
+        true,
+        false,
+        "brand"
+      ],
+      "default": true,
+      "description": "Logo before each tool: true in the color of the text, \"brand\" in the brand color, false for text only."
+    },
+    "streak_skip_days": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ]
+      },
+      "uniqueItems": true,
+      "maxItems": 6,
+      "default": [],
+      "description": "Weekdays that do not break a streak when they have no contributions."
+    }
+  }
+}

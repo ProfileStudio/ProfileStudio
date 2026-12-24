@@ -16,6 +16,7 @@ class Card(NamedTuple):
     section: str = ""   # STRINGS key of the heading it goes under; neighbors with the same one share it
     data: tuple = ()    # keys of DATA (github.py): what build() receives besides cfg
     options: dict = {}  # its profile.json keys, as JSON Schema; without a "default", the key is required
+    check: Callable = None  # check(cfg) -> (path, message) pairs for what the schema of options cannot say
 
 
 def src(name):

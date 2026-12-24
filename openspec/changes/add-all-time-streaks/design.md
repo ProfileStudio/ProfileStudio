@@ -61,6 +61,9 @@ one place, `utc_now()` in `main.py`.
   system does not accept locally what the Linux runner rejects. `localtime` is rejected: it would be
   the zone of the machine.
 
+A value of `timezone` or `streak_skip_days` that cannot be used is listed with every other mistake of
+`profile.json` (`Card.check`, `GENERAL_CHECK`), before the token is asked for.
+
 ### Excluded weekdays
 
 `streak_skip_days` takes lowercase English weekday names, at most six. An excluded day without

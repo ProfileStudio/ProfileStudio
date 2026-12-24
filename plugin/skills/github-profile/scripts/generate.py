@@ -16,6 +16,7 @@ Writes assets/*.svg, README.md (unless "readme": false) and preview.html (local 
 import argparse
 import base64
 import datetime as dt
+import difflib
 import hashlib
 import html
 import http.client
@@ -65,28 +66,31 @@ MACHINE_ZONES = ("localtime", "Factory")  # in some databases they stand for the
 
 
 def parse_zone(name):
-    """The tzinfo of "timezone": an IANA name or a fixed offset. The zone of the machine is never used."""
+    """The tzinfo of "timezone": an IANA name or a fixed offset. The zone of the machine is never used.
+
+    Raises ValueError with the message for the user when name cannot be used.
+    """
     if name == "UTC":
         return dt.timezone.utc
     usage = 'use an IANA name such as "America/Santiago" or an offset such as "-03:00"'
     if not isinstance(name, str):
-        sys.exit(f"timezone: {name!r} is not a text; {usage}.")
+        raise ValueError(f"timezone: {name!r} is not a text; {usage}.")
     offset = OFFSET.fullmatch(name)
     if offset:
         sign, hours, minutes = offset.groups()
         delta = dt.timedelta(hours=int(hours), minutes=int(minutes))
         if int(minutes) > 59 or delta > dt.timedelta(hours=14):
-            sys.exit(f"timezone: {name!r} is out of range; offsets go from -14:00 to +14:00.")
+            raise ValueError(f"timezone: {name!r} is out of range; offsets go from -14:00 to +14:00.")
         return dt.timezone(-delta if sign == "-" else delta)
     unknown = f"timezone: unknown {name!r}; {usage}."
     if not name or name[0] in "+-" or name in MACHINE_ZONES:
-        sys.exit(unknown)
+        raise ValueError(unknown)
     names = zoneinfo.available_timezones()
     if not names:
-        sys.exit(f"timezone: this Python has no time zone data, so {name!r} cannot be read (usual on Windows). "
+        raise ValueError(f"timezone: this Python has no time zone data, so {name!r} cannot be read (usual on Windows). "
                  'Write a fixed offset such as "-03:00" in data/profile.json, or run `pip install tzdata`.')
     if name not in names:
-        sys.exit(unknown)
+        raise ValueError(unknown)
     return zoneinfo.ZoneInfo(name)
 
 
@@ -461,6 +465,22 @@ STYLES = {"terminal": TERMINAL_STYLE, "editor": EDITOR_STYLE, "classic": CLASSIC
           "sql": SQL_STYLE, "git": GIT_STYLE}
 
 
+# ───────────────────────── profilestudio/hints.py ─────────────────────────
+# The "did you mean" of the error messages about profile.json.
+
+def suggestion(value, options):
+    """" Did you mean 'x'?" with the option closest to value, or "" when none is close."""
+    if not isinstance(value, str):
+        return ""
+    by_lower = {o.lower(): o for o in options if isinstance(o, str) and o}
+    text = value.lower()
+    found = difflib.get_close_matches(text, by_lower, n=1, cutoff=0.75)  # a typo
+    if not found:  # "production" means "prod", although "proto" shares more letters with it
+        found = [o for o in by_lower if len(o) > 3 and text.startswith(o)]
+        found = found or difflib.get_close_matches(text, by_lower, n=1, cutoff=0.5)
+    return f" Did you mean {by_lower[found[0]]!r}?" if found else ""
+
+
 # ───────────────────────── profilestudio/styles.py ─────────────────────────
 # The CSS of a run: theme, accent, custom colors and contrast warnings.
 
@@ -504,54 +524,102 @@ ROLES = {
 COLOR = re.compile(r"#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\([0-9.,%\s]+\)")
 
 
-def safe_css(value, where):
+def css_errors(value, where):
     """Colors and CSS must not close the <style> element or the SVG."""
     if not isinstance(value, str) or "<" in value or ">" in value:
-        sys.exit(f"{where}: {value!r} is not allowed (no '<' or '>').")
-    return value
+        yield where, f"{where}: {value!r} is not allowed (no '<' or '>')."
 
 
-def color(value, where):
+def color_errors(value, where):
     if not isinstance(value, str) or not COLOR.fullmatch(value.strip()):
-        sys.exit(f"{where}: {value!r} is not a color; use #rrggbb, #rgb, rgb(...) or a CSS color name.")
-    return value.strip()
+        yield where, f"{where}: {value!r} is not a color; use #rrggbb, #rgb, rgb(...) or a CSS color name."
+
+
+def is_own_accent(value):
+    """A color or {"light", "dark"}, not a key of ACCENTS."""
+    return isinstance(value, dict) or (isinstance(value, str) and value.startswith(("#", "rgb", "hsl")))
+
+
+def accent_errors(value):
+    """What is wrong with "accent": a key of ACCENTS, a color or {"light": "#...", "dark": "#..."}."""
+    if not value:
+        return
+    if is_own_accent(value):
+        if isinstance(value, str):
+            yield from color_errors(value, "accent")
+        elif value.get("light") and value.get("dark"):
+            yield from color_errors(value["light"], "accent.light")
+            yield from color_errors(value["dark"], "accent.dark")
+        else:
+            yield "accent", 'accent: use a name, a color like "#ff6600", or {"light": "#...", "dark": "#..."}.'
+    elif not isinstance(value, str) or value not in ACCENTS:
+        yield "accent", (f"Unknown accent {value!r}; use one of: {', '.join(ACCENTS)}, a color like \"#ff6600\", "
+                         f'or {{"light": "#...", "dark": "#..."}}.{suggestion(value, ACCENTS)}')
 
 
 def custom_accent(value):
     """'#ff6600' or {"light": "#...", "dark": "#..."} -> (light, dark)."""
     if isinstance(value, str):
-        c = color(value, "accent")
-        return c, c
-    if isinstance(value, dict) and value.get("light") and value.get("dark"):
-        return color(value["light"], "accent.light"), color(value["dark"], "accent.dark")
-    sys.exit('accent: use a name, a color like "#ff6600", or {"light": "#...", "dark": "#..."}.')
+        return value.strip(), value.strip()
+    return value["light"].strip(), value["dark"].strip()
+
+
+OVERRIDE_KEYS = ("light", "dark", "color_scheme", "languages", "css")
+SCHEMES = ("auto", "dark", "light")
+CSS_MODES = ("both", "light", "dark")
+
+
+def own_keys(o):
+    """o without the notes, the keys that start with "_"."""
+    return {k: v for k, v in o.items() if not k.startswith("_")}
+
+
+def override_errors(o):
+    """What is wrong with "theme_overrides", as (path, message) pairs."""
+    if not o:
+        return
+    if not isinstance(o, dict):
+        yield "theme_overrides", "theme_overrides must be an object."
+        return
+    o = own_keys(o)
+    for key in sorted(set(o) - set(OVERRIDE_KEYS)):
+        yield f"theme_overrides.{key}", (f"theme_overrides: unknown keys {[key]}; use {sorted(OVERRIDE_KEYS)}."
+                                         f"{suggestion(key, OVERRIDE_KEYS)}")
+    scheme = o.get("color_scheme", "auto")
+    if scheme not in SCHEMES:
+        yield "theme_overrides.color_scheme", ('theme_overrides.color_scheme: use "auto", "dark" or "light".'
+                                               f"{suggestion(scheme, SCHEMES)}")
+    for section in ("light", "dark", "languages"):
+        where = f"theme_overrides.{section}"
+        entries = o.get(section, {})
+        if not isinstance(entries, dict):
+            yield where, f"{where}: use an object, not {entries!r}."
+            continue
+        for key, value in own_keys(entries).items():
+            if section != "languages" and key not in ROLES:
+                yield f"{where}.{key}", f"{where}: unknown {[key]}; use {sorted(ROLES)}.{suggestion(key, ROLES)}"
+            else:
+                yield from color_errors(value, f"{where}.{key}")
+    css = o.get("css", {})
+    if isinstance(css, str):
+        for _, message in css_errors(css, "theme_overrides.css.both"):
+            yield "theme_overrides.css", message  # there is no "both" key to point at
+    elif not isinstance(css, dict) or set(own_keys(css)) - set(CSS_MODES):
+        yield "theme_overrides.css", 'theme_overrides.css: a string, or {"both": "...", "light": "...", "dark": "..."}.'
+    else:
+        for key, value in own_keys(css).items():
+            yield from css_errors(value, f"theme_overrides.css.{key}")
 
 
 def load_overrides(o):
-    """Checks "theme_overrides" and returns it clean. Unknown keys stop the run with a hint."""
+    """"theme_overrides", already checked by override_errors(), in the shape override_css() reads."""
     if not o:
         return {}
-    if not isinstance(o, dict):
-        sys.exit("theme_overrides must be an object.")
-    known = {"light", "dark", "color_scheme", "languages", "css"}
-    if set(o) - known:
-        sys.exit(f"theme_overrides: unknown keys {sorted(set(o) - known)}; use {sorted(known)}.")
     out = {"color_scheme": o.get("color_scheme", "auto")}
-    if out["color_scheme"] not in ("auto", "dark", "light"):
-        sys.exit('theme_overrides.color_scheme: use "auto", "dark" or "light".')
-    for mode in ("light", "dark"):
-        roles = o.get(mode, {})
-        bad = set(roles) - set(ROLES)
-        if bad:
-            sys.exit(f"theme_overrides.{mode}: unknown {sorted(bad)}; use {sorted(ROLES)}.")
-        out[mode] = {k: color(v, f"theme_overrides.{mode}.{k}") for k, v in roles.items()}
-    out["languages"] = {k: color(v, f"theme_overrides.languages.{k}") for k, v in o.get("languages", {}).items()}
+    for section in ("light", "dark", "languages"):
+        out[section] = {k: v.strip() for k, v in own_keys(o.get(section, {})).items()}
     css = o.get("css", {})
-    if isinstance(css, str):
-        css = {"both": css}
-    if not isinstance(css, dict) or set(css) - {"both", "light", "dark"}:
-        sys.exit('theme_overrides.css: a string, or {"both": "...", "light": "...", "dark": "..."}.')
-    out["css"] = {k: safe_css(v, f"theme_overrides.css.{k}") for k, v in css.items()}
+    out["css"] = {"both": css} if isinstance(css, str) else own_keys(css)
     return out
 
 
@@ -1384,6 +1452,7 @@ class Card(NamedTuple):
     section: str = ""   # STRINGS key of the heading it goes under; neighbors with the same one share it
     data: tuple = ()    # keys of DATA (github.py): what build() receives besides cfg
     options: dict = {}  # its profile.json keys, as JSON Schema; without a "default", the key is required
+    check: Callable = None  # check(cfg) -> (path, message) pairs for what the schema of options cannot say
 
 
 def src(name):
@@ -1679,6 +1748,34 @@ def image_info(raw):
     raise ValueError("portrait must be a JPEG, PNG or WebP file")
 
 
+def header_errors(cfg):
+    """The image files of the header: they must exist and be readable before anything is requested."""
+    portrait, frames, width = cfg.get("portrait"), cfg.get("portrait_frames"), cfg.get("portrait_width")
+    if not portrait or not isinstance(portrait, str):
+        return
+    if not (ctx.root / portrait).is_file():
+        yield "portrait", f"portrait: there is no file {portrait!r} in {ctx.root}."
+    else:
+        try:
+            mime = image_info((ctx.root / portrait).read_bytes())[0]
+        except (ValueError, IndexError):
+            yield "portrait", f"portrait: {portrait!r}: portrait must be a JPEG, PNG or WebP file."
+        else:
+            if mime != "image/jpeg" and width is None:
+                yield "portrait_width", "portrait_width: a transparent portrait needs a width; use a number or leave it out."
+    if frames and isinstance(frames, str):
+        if not (ctx.root / frames).is_file():
+            yield "portrait_frames", f"portrait_frames: there is no file {frames!r} in {ctx.root}."
+            return
+        try:
+            anim = json.loads((ctx.root / frames).read_text(encoding="utf-8-sig"))
+            valid = anim["frame_w"] > 0 and anim["frame_h"] > 0 and sum(anim["durations"]) > 0
+        except (ValueError, KeyError, TypeError):
+            valid = False
+        if not valid:
+            yield "portrait_frames", f"portrait_frames: {frames!r} is not a JSON written by scripts/frames.py."
+
+
 def header_title(cfg):
     name, handle = cfg["name"], ctx.login
     if ctx.theme == "crt":
@@ -1866,17 +1963,19 @@ HEADER_CARD = Card(
     name="Header",
     build=build_header,
     readme=header_readme,
+    check=header_errors,
     options={
         "name": {"type": "string", "description": "Display name."},
         "role": {"type": "string", "description": "One line under the name."},
         "bio": {"type": "string", "description": "Two or three short sentences, about 180 characters."},
         "pills": {"type": "array", "items": {"type": "string"}, "description": "4 to 6 short tags under the bio."},
-        "portrait": {"type": "string", "default": None,
+        "portrait": {"type": ["string", "null"], "default": None,
                      "description": "Image for the right side: a path from the root of the repository."},
-        "portrait_frames": {"type": "string", "default": None,
+        "portrait_frames": {"type": ["string", "null"], "default": None,
                             "description": "JSON of scripts/frames.py: animates the portrait, a sprite sheet."},
-        "portrait_width": {"type": "number", "default": 380, "description": "Width in px of a transparent portrait."},
-        "fetch": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "default": [],
+        "portrait_width": {"type": ["number", "null"], "default": 380, "description": "Width in px of a transparent portrait."},
+        "fetch": {"type": ["array", "null"], "default": [],
+                  "items": {"type": "array", "items": {"type": ["string", "number"]}, "minItems": 2, "maxItems": 2},
                   "description": "[key, value] rows of the info panel, used without a portrait."},
     },
 )
@@ -1886,7 +1985,7 @@ HEADER_CARD = Card(
 # Contact and social links: a row of small buttons under the header, one image per link.
 #
 # GitHub shows an SVG as <img>, where links do nothing, so README.md wraps each image in its own <a>.
-# The generic icons are original drawings. See openspec/changes/add-social-links/design.md.
+# The generic icons are original drawings. See openspec/changes/archive/2026-12-23-add-social-links/design.md.
 
 # type -> (name of the service, or None when STRINGS has it as link_<type>; generic icon or None)
 LINK_TYPES = {
@@ -1960,28 +2059,43 @@ def link_destination(url):
     return None
 
 
-def check_links(links):
-    """The links of profile.json, checked. Any entry that is not right stops the run."""
+def link_errors(cfg):
+    """What is wrong with "links", as (path, message) pairs."""
+    links = cfg.get("links")
     if not isinstance(links, list):
-        sys.exit('links: use a list, such as [{"type": "website", "url": "https://example.com"}].')
-    out, seen = [], {}
+        yield "links", 'links: use a list, such as [{"type": "website", "url": "https://example.com"}].'
+        return
     for i, entry in enumerate(links):
         where = f"links[{i}]"
-        if not isinstance(entry, dict) or set(entry) - {"type", "url", "label"}:
-            sys.exit(f'{where}: use {{"type": ..., "url": ..., "label": ...}} (label is optional), not {entry!r}.')
+        shape = f'{where}: use {{"type": ..., "url": ..., "label": ...}} (label is optional), not {entry!r}.'
+        if not isinstance(entry, dict):
+            yield where, shape
+            continue
         kind, url, label = entry.get("type"), entry.get("url"), entry.get("label")
+        for key in entry:
+            if key not in ("type", "url", "label") and not key.startswith("_"):
+                yield f"{where}.{key}", shape + suggestion(key, ("type", "url", "label"))
         if not isinstance(kind, str) or kind not in LINK_TYPES:
-            sys.exit(f"{where}: unknown type {kind!r}; use one of: {', '.join(LINK_TYPES)}.")
-        where += f" ({kind})"
+            yield f"{where}.type", (f"{where}: unknown type {kind!r}; use one of: {', '.join(LINK_TYPES)}."
+                                    f"{suggestion(kind, LINK_TYPES)}")
+        else:
+            where += f" ({kind})"
         if not isinstance(url, str) or link_destination(url) is None:
-            sys.exit(f"{where}: {url!r} is not allowed; use an https:// URL or mailto:you@example.com, "
-                     "without spaces.")
+            yield f"links[{i}].url", (f"{where}: {url!r} is not allowed; use an https:// URL or "
+                                      "mailto:you@example.com, without spaces.")
         if label is not None and not (isinstance(label, str) and label.strip()
                                       and all(link_character_allowed(c, True) for c in label)):
-            sys.exit(f"{where}: the label must be one line of text, not {label!r}.")
+            yield f"links[{i}].label", f"{where}: the label must be one line of text, not {label!r}."
+
+
+def profile_links(links):
+    """The links of profile.json, already checked by link_errors(), with the file of each."""
+    out, seen = [], {}
+    for entry in links:
+        kind, label = entry["type"], entry.get("label")
         seen[kind] = seen.get(kind, 0) + 1
         number = f"-{seen[kind]}" if seen[kind] > 1 else ""
-        out.append(Link(kind, url, (label or "").strip(), f"social-{kind}{number}.svg"))
+        out.append(Link(kind, entry["url"], (label or "").strip(), f"social-{kind}{number}.svg"))
     return out
 
 
@@ -2025,7 +2139,7 @@ def link_button(link, icon):
 
 
 def build_links(cfg):
-    links = check_links(cfg["links"])
+    links = profile_links(cfg["links"])
     brands = [LINK_SLUGS.get(k.kind, k.kind) for k in links if not LINK_TYPES[k.kind][1]]
     logos = load_icons(brands) if brands else {}  # generic icons need no network
     out = {}
@@ -2042,7 +2156,7 @@ def build_links(cfg):
 
 def links_readme(cfg):
     """One <a> per line, with nothing but the image inside: GitHub would underline a space there."""
-    links = check_links(cfg["links"])
+    links = profile_links(cfg["links"])
     if not links:
         return []
     height = LINK_HEIGHT + 2 * M
@@ -2066,15 +2180,20 @@ LINKS_CARD = Card(
     name="Links",
     build=build_links,
     readme=links_readme,
+    check=link_errors,
     options={
         "links": {
             "type": "array", "default": [],
             "description": "Contact and social links, shown as buttons under the header. An email "
                            "address written here is public.",
             "items": {"type": "object", "required": ["type", "url"], "additionalProperties": False,
-                      "properties": {"type": {"type": "string", "enum": list(LINK_TYPES)},
-                                     "url": {"type": "string", "description": "https:// or mailto: only."},
-                                     "label": {"type": "string"}}},
+                      "patternProperties": {"^_": {}},
+                      "properties": {
+                          "type": {"type": "string", "enum": list(LINK_TYPES),
+                                   "description": "The service; it chooses the icon and the default name."},
+                          "url": {"type": "string", "pattern": r"^([Hh][Tt][Tt][Pp][Ss]://|[Mm][Aa][Ii][Ll][Tt][Oo]:)\S+$",
+                                  "description": "https:// or mailto: only."},
+                          "label": {"type": ["string", "null"], "description": "Name on the button."}}},
         },
     },
 )
@@ -2088,13 +2207,17 @@ TILE_METRICS = ("repos", "contributions", "prs", "stars", "followers", "producti
                 "discussions_answered", "merged_pr_ratio", "contributed_to", "contributions_all_time")
 
 
-def check_tiles(tiles):
-    """Stops before any request when "tiles" cannot be drawn."""
-    unknown = [k for k in tiles if k not in TILE_METRICS]
-    if unknown:
-        sys.exit(f"tiles: unknown {unknown}; use {', '.join(TILE_METRICS)}.")
+def tile_errors(cfg):
+    """What is wrong with "tiles", as (path, message) pairs."""
+    tiles = cfg.get("tiles")
+    if not isinstance(tiles, list):
+        return
+    for i, tile_key in enumerate(tiles):
+        if tile_key not in TILE_METRICS:
+            yield f"tiles[{i}]", (f"tiles: unknown {[tile_key]}; use {', '.join(TILE_METRICS)}."
+                                  f"{suggestion(tile_key, TILE_METRICS)}")
     if len(tiles) > len(TILE_COLORS):
-        sys.exit(f"tiles: {len(tiles)} were given, at most {len(TILE_COLORS)} fit.")
+        yield "tiles", f"tiles: {len(tiles)} were given, at most {len(TILE_COLORS)} fit."
 
 
 def tile_value(key, value):
@@ -2164,12 +2287,13 @@ SIGNAL_CARD = Card(
     build=build_signal,
     readme=signal_readme,
     data=("metrics",),
+    check=tile_errors,
     options={
         "tiles": {"type": "array", "maxItems": 4,
-                  "items": {"enum": list(TILE_METRICS)},
+                  "items": {"type": "string", "enum": list(TILE_METRICS)},
                   "default": ["repos", "contributions", "prs", "production"],
                   "description": "The four numbers. production counts the projects whose kind is prod."},
-        "level": {"type": "boolean", "default": False,
+        "level": {"type": ["boolean", "null"], "default": False,
                   "description": "true adds an overall level from 1 to 10, computed from public activity."},
     },
 )
@@ -2278,18 +2402,20 @@ PROJECTS_CARD = Card(
     data=("projects",),
     options={
         "projects": {
-            "type": "array", "description": "Featured repositories, best with exactly 4.",
+            "type": "array", "minItems": 1, "description": "Featured repositories, best with exactly 4.",
             "items": {
                 "type": "object",
                 "required": ["repo", "title", "label", "desc", "stack", "status", "kind"],
                 "properties": {
-                    "repo": {"type": "string", "description": "owner/name; may belong to an organization."},
+                    "repo": {"type": "string", "pattern": "^[^/]+/[^/]+$",
+                             "description": "owner/name; may belong to an organization."},
                     "title": {"type": "string", "description": "Display name."},
                     "label": {"type": "string", "description": "Small caps line above the title."},
                     "desc": {"type": "string", "description": "About 150 characters."},
                     "stack": {"type": "array", "items": {"type": "string"}, "description": "4 short items."},
                     "status": {"type": "string", "description": "Footer line, under about 28 characters."},
-                    "kind": {"enum": ["prod", "proto"], "description": "Color of the status dot."},
+                    "kind": {"type": "string", "enum": ["prod", "proto"],
+                             "description": "Color of the status dot: prod (in production) or proto (prototype)."},
                 },
             },
         },
@@ -2343,11 +2469,15 @@ LANGUAGES_CARD = Card(
 # ───────────────────────── profilestudio/cards/toolkit.py ─────────────────────────
 # Toolkit: groups of tools as chips.
 
+def toolkit_errors(cfg):
+    mode = cfg.get("toolkit_icons")
+    if not (isinstance(mode, bool) or mode == "brand"):
+        yield "toolkit_icons", f'toolkit_icons: {mode!r} is not true, false or "brand".{suggestion(mode, ["brand"])}'
+
+
 def build_toolkit(cfg):
     groups = cfg["toolkit"]
     mode = cfg["toolkit_icons"]
-    if not (isinstance(mode, bool) or mode == "brand"):
-        sys.exit(f'toolkit_icons: {mode!r} is not true, false or "brand".')
     icons = load_icons([item for g in groups for item in g["items"]]) if mode else {}
     label_w, x0, right = 128, IX, W - IX
     top = PX
@@ -2386,12 +2516,15 @@ TOOLKIT_CARD = Card(
     build=build_toolkit,
     readme=toolkit_readme,
     section="h_tools",
+    check=toolkit_errors,
     options={
         "toolkit": {
             "type": "array", "description": "4 to 6 groups of tools.",
             "items": {"type": "object", "required": ["label", "items"],
-                      "properties": {"label": {"type": "string"},
-                                     "items": {"type": "array", "items": {"type": "string"}}}},
+                      "properties": {
+                          "label": {"type": "string", "description": "Name of the group, such as Backend."},
+                          "items": {"type": "array", "items": {"type": "string"},
+                                    "description": "Tools of the group; each shows its logo when it has one."}}},
         },
         "toolkit_icons": {
             "type": ["boolean", "string"], "enum": [True, False, "brand"], "default": True,
@@ -2418,14 +2551,16 @@ def level(n, mx):
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")  # as date.weekday()
 
 
-def check_skip_days(days):
-    """Stops before any request when "streak_skip_days" cannot be used."""
+def skip_day_errors(cfg):
+    """What is wrong with "streak_skip_days", as (path, message) pairs."""
+    days = cfg.get("streak_skip_days")
+    path = "streak_skip_days"
     if not isinstance(days, list) or any(d not in WEEKDAYS for d in days):
-        sys.exit(f"streak_skip_days: {days!r} must be a list of: {', '.join(WEEKDAYS)}.")
-    if len(set(days)) != len(days):
-        sys.exit(f"streak_skip_days: {days!r} repeats a day.")
-    if len(days) == len(WEEKDAYS):
-        sys.exit("streak_skip_days: all seven days are excluded; leave at least one.")
+        yield path, f"{path}: {days!r} must be a list of: {', '.join(WEEKDAYS)}."
+    elif len(set(days)) != len(days):
+        yield path, f"{path}: {days!r} repeats a day."
+    elif len(days) == len(WEEKDAYS):
+        yield path, f"{path}: all seven days are excluded; leave at least one."
 
 
 def daily_counts(*calendars):
@@ -2511,6 +2646,7 @@ ACTIVITY_CARD = Card(
     readme=activity_readme,
     section="h_activity",
     data=("calendar", "history"),
+    check=skip_day_errors,
     options={
         "streak_skip_days": {"type": "array", "items": {"enum": list(WEEKDAYS)}, "uniqueItems": True,
                              "maxItems": 6, "default": [],
@@ -2532,37 +2668,75 @@ CARDS = (
     ACTIVITY_CARD,
 )
 
-COLOR_ROLES = {"type": "object", "properties": {role: {"type": "string"} for role in ROLES}}
+COLOR_PATTERN = rf"^\s*(?:{COLOR.pattern})\s*$"
+COLOR_VALUE = {"type": "string", "pattern": COLOR_PATTERN}
+OWN_ACCENT_PATTERN = rf"^(?=#|rgb|hsl)(?:{COLOR.pattern})\s*$"  # as is_own_accent() tells them apart
+NOTES = {"^_": {}}  # keys that start with "_" are ignored
+COLOR_ROLES = {"type": "object", "additionalProperties": False, "patternProperties": NOTES,
+               "properties": {role: COLOR_VALUE for role in ROLES}}
+CSS_VALUE = {"type": "string", "pattern": "^[^<>]*$"}
+
+
+def general_errors(cfg):
+    """What the schema of the general options cannot say, or says with less detail."""
+    theme = cfg["theme"]
+    if theme not in THEMES:
+        yield "theme", f"Unknown theme {theme!r}; use one of: {', '.join(THEMES)}.{suggestion(theme, THEMES)}"
+    yield from accent_errors(cfg["accent"])
+    yield from override_errors(cfg["theme_overrides"])
+    try:
+        parse_zone(cfg["timezone"])
+    except ValueError as error:
+        yield "timezone", str(error)
+
+
+GENERAL_CHECK = general_errors
 GENERAL_OPTIONS = {  # written like Card.options
-    "login": {"type": "string", "description": "GitHub username; all live data is fetched for it."},
+    "login": {"type": "string", "minLength": 1,
+              "description": "GitHub username; all live data is fetched for it."},
     "theme": {"type": "string", "enum": list(THEMES), "default": "terminal", "description": "Look of every card."},
-    "accent": {"type": ["string", "object"], "default": None,
-               "description": 'A key of ACCENTS, a color, or {"light", "dark"}. Default: the one of the theme.'},
-    "host": {"type": "string", "default": None,
+    "accent": {
+        "default": None,
+        "anyOf": [
+            {"type": "string", "enum": [*ACCENTS, ""]},
+            {"type": "string", "pattern": OWN_ACCENT_PATTERN},
+            {"type": "object", "required": ["light", "dark"],
+             "properties": {"light": COLOR_VALUE, "dark": COLOR_VALUE}},
+            {"type": "null"},
+        ],
+        "description": 'An accent name, a color like "#ff6600", or {"light", "dark"}. Default: the one of the theme.'},
+    "host": {"type": ["string", "null"], "default": None,
              "description": "Host of the terminal title bar. Default: the distribution of the accent, or github."},
     "lang": {"type": "string", "enum": list(STRINGS), "default": "en", "description": "Language of the cards."},
     "timezone": {"type": "string", "default": "UTC",
                  "description": 'Zone that decides which day is today: an IANA name ("America/Santiago") or a '
                                 'fixed offset ("-03:00").'},
     "theme_overrides": {
-        "type": "object", "default": None, "description": "Changes to the colors of the theme.",
+        "type": ["object", "null"], "default": None, "description": "Changes to the colors of the theme.",
+        "additionalProperties": False, "patternProperties": NOTES,
         "properties": {
-            "color_scheme": {"type": "string", "enum": ["auto", "dark", "light"], "default": "auto"},
-            "light": COLOR_ROLES,
-            "dark": COLOR_ROLES,
-            "languages": {"type": "object", "additionalProperties": {"type": "string"}},
-            "css": {"type": ["string", "object"]},
+            "color_scheme": {"type": "string", "enum": list(SCHEMES), "default": "auto",
+                             "description": "auto follows the viewer; dark or light always draws that palette."},
+            "light": {**COLOR_ROLES, "description": "Colors of the light palette, by role."},
+            "dark": {**COLOR_ROLES, "description": "Colors of the dark palette, by role."},
+            "languages": {"type": "object", "additionalProperties": COLOR_VALUE, "patternProperties": NOTES,
+                          "description": "Color of a language, such as {\"Python\": \"#d4d8de\"}."},
+            "css": {"anyOf": [CSS_VALUE, {"type": "object", "additionalProperties": False, "patternProperties": NOTES,
+                                          "properties": {m: CSS_VALUE for m in ("both", "light", "dark")}}],
+                    "description": "Extra CSS for the cards, without < or >."},
         },
     },
     "extra_sections": {
         "type": "array", "default": [], "description": "Sections added to README.md after the cards.",
-        "items": {"type": "object", "properties": {"heading": {"type": "string"}, "html": {"type": "string"}}},
+        "items": {"type": "object", "required": ["heading", "html"],
+                  "properties": {"heading": {"type": "string", "description": "Title of the section."},
+                                 "html": {"type": "string", "description": "Its content, written as it is."}}},
     },
     "credits": {"type": "array", "items": {"type": "string"}, "default": [],
                 "description": "HTML lines at the bottom, such as art credits."},
-    "made_with": {"type": "boolean", "default": True,
+    "made_with": {"type": ["boolean", "null"], "default": True,
                   "description": "Badge that links to the generator; false brings the footer line back."},
-    "readme": {"type": "boolean", "default": True, "description": "false leaves README.md as it is."},
+    "readme": {"type": ["boolean", "null"], "default": True, "description": "false leaves README.md as it is."},
 }
 
 
@@ -2574,10 +2748,187 @@ def option_defaults():
     return {key: option["default"] for key, option in options.items() if "default" in option}
 
 
+# ───────────────────────── profilestudio/schema.py ─────────────────────────
+# The JSON Schema of profile.json, built from the options of the cards and the general ones.
+#
+# tools/build_schema.py publishes it as schema/profile.schema.json and validate.py checks against it.
+
+SCHEMA_URL = "https://raw.githubusercontent.com/ProfileStudio/ProfileStudio/main/schema/profile.schema.json"
+
+
+def profile_options():
+    """{profile.json key: its schema}, for every option."""
+    options = dict(GENERAL_OPTIONS)
+    for card in CARDS:
+        options.update(card.options)
+    return options
+
+
+def profile_schema():
+    """A key without a "default" is required."""
+    options = profile_options()
+    return {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$id": SCHEMA_URL,
+        "title": "ProfileStudio profile.json",
+        "description": "Texts and design choices of a GitHub profile made with ProfileStudio.",
+        "type": "object",
+        "required": [key for key, option in options.items() if "default" not in option],
+        "additionalProperties": False,
+        "patternProperties": {"^_": {"description": "A note: keys starting with _ are ignored."}},
+        "properties": {"$schema": {"type": "string", "description": "Address of this schema, for editors."},
+                       **options},
+    }
+
+
+# ───────────────────────── profilestudio/validate.py ─────────────────────────
+# Checks profile.json before anything is requested and reports every mistake at once.
+#
+# The rules are the published schema (schema.py), read by a validator that knows only the keywords it
+# uses, plus the checks of the cards for what a schema cannot say.
+
+SCHEMA_KEYWORDS = ("type", "enum", "anyOf", "properties", "patternProperties", "additionalProperties",
+                   "required", "items", "minItems", "maxItems", "uniqueItems", "minLength", "pattern")
+TYPE_NAMES = {"string": "text", "number": "a number", "boolean": "true or false", "array": "a list",
+              "object": "an object", "null": "null"}
+
+
+def json_type(value):
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    return {str: "string", list: "array", dict: "object"}[type(value)]
+
+
+def allows_type(schema, value):
+    types = schema.get("type")
+    if types is None:
+        return True
+    return json_type(value) in ([types] if isinstance(types, str) else types)
+
+
+def type_names(types):
+    return " or ".join(TYPE_NAMES[name] for name in ([types] if isinstance(types, str) else types))
+
+
+def shown(value):
+    """A value as it is written in the file, cut when long."""
+    text = json.dumps(value, ensure_ascii=False)
+    return text if len(text) <= 60 else text[:57] + "..."
+
+
+def same_value(a, b):
+    return json_type(a) == json_type(b) and a == b  # true == 1 in Python, but not in JSON
+
+
+def schema_errors(value, schema, path=""):
+    """Yields (path, message) for every way value breaks schema."""
+    where = path or "profile.json"
+    if "anyOf" in schema:
+        if any(next(schema_errors(value, option, path), None) is None for option in schema["anyOf"]):
+            return
+        fitting = [option for option in schema["anyOf"] if allows_type(option, value)]
+        if len(fitting) == 1:
+            yield from schema_errors(value, fitting[0], path)
+        else:
+            yield path, f"{where}: {shown(value)} is not a valid value."
+        return
+    if not allows_type(schema, value):
+        yield path, f"{where}: use {type_names(schema['type'])}, not {shown(value)}."
+        return
+    if "enum" in schema and not any(same_value(value, o) for o in schema["enum"]):
+        options = [o for o in schema["enum"] if o != ""]
+        listed = ", ".join(o if isinstance(o, str) else json.dumps(o) for o in options)
+        yield path, f"{where}: unknown value {value!r}; use one of: {listed}.{suggestion(value, options)}"
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0):
+            yield path, f"{where}: it cannot be empty."
+        elif "pattern" in schema and not re.search(schema["pattern"], value):
+            yield path, f"{where}: {shown(value)} does not have the expected format."
+    elif isinstance(value, list):
+        if len(value) < schema.get("minItems", 0):
+            yield path, f"{where}: it needs at least {schema['minItems']} item(s), it has {len(value)}."
+        if len(value) > schema.get("maxItems", len(value)):
+            yield path, f"{where}: at most {schema['maxItems']} item(s) fit, it has {len(value)}."
+        if schema.get("uniqueItems") and any(same_value(a, b) for i, a in enumerate(value) for b in value[:i]):
+            yield path, f"{where}: {shown(value)} repeats an item."
+        for i, item in enumerate(value):
+            yield from schema_errors(item, schema.get("items", {}), f"{path}[{i}]")
+    elif isinstance(value, dict):
+        yield from object_errors(value, schema, path)
+
+
+def object_errors(value, schema, path):
+    properties = schema.get("properties", {})
+    prefix = f"{path}." if path else ""
+    unknown = [key for key in value if key not in properties
+               and not any(re.search(p, key) for p in schema.get("patternProperties", {}))]
+    for key in schema.get("required", ()):
+        if key not in value:
+            near = suggestion(key, unknown)[len(" Did you mean "):-1]
+            found = f" Is {near} a typo of it?" if near else ""
+            yield prefix + key, f"{prefix}{key}: missing, it is required.{found}"
+    extra = schema.get("additionalProperties", True)
+    for key, item in value.items():
+        if key in properties:
+            yield from schema_errors(item, properties[key], prefix + key)
+        elif key in unknown:
+            if extra is False:
+                yield prefix + key, f"{prefix}{key}: unknown key.{suggestion(key, properties)}"
+            elif isinstance(extra, dict):
+                yield from schema_errors(item, extra, prefix + key)
+
+
+def covered(path, reported):
+    """Whether path is one a check reported, or is inside one."""
+    return any(path == other or path.startswith((other + ".", other + "[")) for other in reported)
+
+
+def profile_errors(profile):
+    """Every message about the content of profile.json, in the order of its keys."""
+    if not isinstance(profile, dict):
+        return [f"profile.json: use an object, {{...}}, not {shown(profile)}."]
+    checks = [GENERAL_CHECK] + [card.check for card in CARDS if card.check]
+    schema = profile_schema()
+    defaults = {key: option["default"] for key, option in schema["properties"].items() if "default" in option}
+    cfg = {**defaults, **profile}
+    errors = [error for check in checks for error in check(cfg)]
+    reported = [path for path, _ in errors]
+    errors += [error for error in schema_errors(profile, schema) if not covered(error[0], reported)]
+    order = {key: i for i, key in enumerate(profile)}  # missing keys first
+    errors.sort(key=lambda error: order.get(re.split(r"[.\[]", error[0])[0], -1))
+    return [message for _, message in errors]
+
+
+def load_profile(path):
+    """The content of profile.json, or the end of the run with everything that is wrong in it."""
+    try:
+        profile = json.loads(path.read_text(encoding="utf-8-sig"))  # tolerates a BOM
+    except FileNotFoundError:
+        sys.exit(f"{path} does not exist. Start from templates/profile.example.json of the skill, "
+                 "or point --root to the folder that holds data/profile.json.")
+    except UnicodeDecodeError:
+        sys.exit(f"{path} is not UTF-8 text; save it as UTF-8.")
+    except json.JSONDecodeError as error:
+        sys.exit(f"{path} is not valid JSON: line {error.lineno}, column {error.colno}: {error.msg}.")
+    errors = profile_errors(profile)
+    if errors:
+        count = "1 error" if len(errors) == 1 else f"{len(errors)} errors"
+        sys.exit(f"data/profile.json has {count}:\n" + "\n".join(f"  - {message}" for message in errors))
+    return profile
+
+
 # ───────────────────────── profilestudio/readme.py ─────────────────────────
 # README.md and preview.html.
 
 def build_readme(cfg):
+    (ctx.root / "README.md").write_text(readme_text(cfg), encoding="utf-8")
+
+
+def readme_text(cfg):
     """README.md built from profile.json, so texts live in one place."""
     out, section = [], ""
     for card in CARDS:
@@ -2599,7 +2950,7 @@ def build_readme(cfg):
                    f'alt="{esc(ctx.text["made_alt"])}" title="{esc(ctx.text["made_alt"])}"></a></p>')
     else:
         out.append(f"<sub>{ctx.text['footer']}</sub>")
-    (ctx.root / "README.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    return "\n".join(out) + "\n"
 
 
 PREVIEW = """<!doctype html>
@@ -2619,13 +2970,15 @@ a{color:inherit}
 """
 
 
-def build_preview():
+def build_preview(cfg):
     """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
     def inline(m):
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
-    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, (ctx.root / "README.md").read_text(encoding="utf-8"))
+    path = ctx.root / "README.md"  # with "readme": false there may be none: preview what it would say
+    text = path.read_text(encoding="utf-8") if path.is_file() else readme_text(cfg)
+    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, text)
     out = []
     for line in readme.splitlines():
         m = re.match(r"##\s+(.*)", line)
@@ -2651,23 +3004,15 @@ def main():
     ctx.root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parent.parent
     ctx.assets = ctx.root / "assets"
 
-    cfg = json.loads((ctx.root / "data" / "profile.json").read_text(encoding="utf-8-sig"))  # tolerates a BOM
+    cfg = load_profile(ctx.root / "data" / "profile.json")  # every mistake stops here, before any request
     for key, value in option_defaults().items():
         cfg[key] = cfg.get(key, value)
     ctx.theme = cfg["theme"]
-    if ctx.theme not in THEMES:
-        sys.exit(f"Unknown theme {ctx.theme!r}; use one of: {', '.join(THEMES)}")
-    check_tiles(cfg["tiles"])
-    check_links(cfg["links"])  # before anything is requested
-    check_skip_days(cfg["streak_skip_days"])
-    ctx.zone = parse_zone(cfg["timezone"])
+    ctx.zone = parse_zone(cfg["timezone"])  # load_profile has checked it
     ctx.accent = cfg["accent"] or DEFAULT_ACCENT.get(ctx.theme, "cyan")  # classic and handheld ignore it
-    if isinstance(ctx.accent, dict) or (isinstance(ctx.accent, str) and ctx.accent.startswith(("#", "rgb", "hsl"))):
+    if is_own_accent(ctx.accent):
         ACCENTS["custom"] = custom_accent(ctx.accent)  # level 1: the user's own accent colors
         ctx.accent = "custom"
-    if ctx.accent not in ACCENTS:
-        sys.exit(f"Unknown accent {ctx.accent!r}; use one of: {', '.join(ACCENTS)}, a color like \"#ff6600\", "
-                 'or {"light": "#...", "dark": "#..."}')
     ctx.overrides = load_overrides(cfg["theme_overrides"])  # level 2: colors of a built-in theme
     ctx.scheme = ctx.overrides.get("color_scheme", "auto")
     for warning in palette_report():
@@ -2697,7 +3042,7 @@ def main():
     if cfg["readme"]:
         build_readme(cfg)
         print("  README.md")
-    build_preview()
+    build_preview(cfg)
     print("  preview.html")
 
 

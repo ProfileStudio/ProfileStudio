@@ -1,7 +1,7 @@
 """The CSS of a run: theme, accent, custom colors and contrast warnings."""
 import re
-import sys
 
+from .hints import suggestion
 from .state import ctx
 from .themes import ACCENTS, CRT_PHOSPHOR, STYLES
 
@@ -45,54 +45,102 @@ ROLES = {
 COLOR = re.compile(r"#(?:[0-9a-fA-F]{3}){1,2}|[a-zA-Z]+|(?:rgb|hsl)a?\([0-9.,%\s]+\)")
 
 
-def safe_css(value, where):
+def css_errors(value, where):
     """Colors and CSS must not close the <style> element or the SVG."""
     if not isinstance(value, str) or "<" in value or ">" in value:
-        sys.exit(f"{where}: {value!r} is not allowed (no '<' or '>').")
-    return value
+        yield where, f"{where}: {value!r} is not allowed (no '<' or '>')."
 
 
-def color(value, where):
+def color_errors(value, where):
     if not isinstance(value, str) or not COLOR.fullmatch(value.strip()):
-        sys.exit(f"{where}: {value!r} is not a color; use #rrggbb, #rgb, rgb(...) or a CSS color name.")
-    return value.strip()
+        yield where, f"{where}: {value!r} is not a color; use #rrggbb, #rgb, rgb(...) or a CSS color name."
+
+
+def is_own_accent(value):
+    """A color or {"light", "dark"}, not a key of ACCENTS."""
+    return isinstance(value, dict) or (isinstance(value, str) and value.startswith(("#", "rgb", "hsl")))
+
+
+def accent_errors(value):
+    """What is wrong with "accent": a key of ACCENTS, a color or {"light": "#...", "dark": "#..."}."""
+    if not value:
+        return
+    if is_own_accent(value):
+        if isinstance(value, str):
+            yield from color_errors(value, "accent")
+        elif value.get("light") and value.get("dark"):
+            yield from color_errors(value["light"], "accent.light")
+            yield from color_errors(value["dark"], "accent.dark")
+        else:
+            yield "accent", 'accent: use a name, a color like "#ff6600", or {"light": "#...", "dark": "#..."}.'
+    elif not isinstance(value, str) or value not in ACCENTS:
+        yield "accent", (f"Unknown accent {value!r}; use one of: {', '.join(ACCENTS)}, a color like \"#ff6600\", "
+                         f'or {{"light": "#...", "dark": "#..."}}.{suggestion(value, ACCENTS)}')
 
 
 def custom_accent(value):
     """'#ff6600' or {"light": "#...", "dark": "#..."} -> (light, dark)."""
     if isinstance(value, str):
-        c = color(value, "accent")
-        return c, c
-    if isinstance(value, dict) and value.get("light") and value.get("dark"):
-        return color(value["light"], "accent.light"), color(value["dark"], "accent.dark")
-    sys.exit('accent: use a name, a color like "#ff6600", or {"light": "#...", "dark": "#..."}.')
+        return value.strip(), value.strip()
+    return value["light"].strip(), value["dark"].strip()
+
+
+OVERRIDE_KEYS = ("light", "dark", "color_scheme", "languages", "css")
+SCHEMES = ("auto", "dark", "light")
+CSS_MODES = ("both", "light", "dark")
+
+
+def own_keys(o):
+    """o without the notes, the keys that start with "_"."""
+    return {k: v for k, v in o.items() if not k.startswith("_")}
+
+
+def override_errors(o):
+    """What is wrong with "theme_overrides", as (path, message) pairs."""
+    if not o:
+        return
+    if not isinstance(o, dict):
+        yield "theme_overrides", "theme_overrides must be an object."
+        return
+    o = own_keys(o)
+    for key in sorted(set(o) - set(OVERRIDE_KEYS)):
+        yield f"theme_overrides.{key}", (f"theme_overrides: unknown keys {[key]}; use {sorted(OVERRIDE_KEYS)}."
+                                         f"{suggestion(key, OVERRIDE_KEYS)}")
+    scheme = o.get("color_scheme", "auto")
+    if scheme not in SCHEMES:
+        yield "theme_overrides.color_scheme", ('theme_overrides.color_scheme: use "auto", "dark" or "light".'
+                                               f"{suggestion(scheme, SCHEMES)}")
+    for section in ("light", "dark", "languages"):
+        where = f"theme_overrides.{section}"
+        entries = o.get(section, {})
+        if not isinstance(entries, dict):
+            yield where, f"{where}: use an object, not {entries!r}."
+            continue
+        for key, value in own_keys(entries).items():
+            if section != "languages" and key not in ROLES:
+                yield f"{where}.{key}", f"{where}: unknown {[key]}; use {sorted(ROLES)}.{suggestion(key, ROLES)}"
+            else:
+                yield from color_errors(value, f"{where}.{key}")
+    css = o.get("css", {})
+    if isinstance(css, str):
+        for _, message in css_errors(css, "theme_overrides.css.both"):
+            yield "theme_overrides.css", message  # there is no "both" key to point at
+    elif not isinstance(css, dict) or set(own_keys(css)) - set(CSS_MODES):
+        yield "theme_overrides.css", 'theme_overrides.css: a string, or {"both": "...", "light": "...", "dark": "..."}.'
+    else:
+        for key, value in own_keys(css).items():
+            yield from css_errors(value, f"theme_overrides.css.{key}")
 
 
 def load_overrides(o):
-    """Checks "theme_overrides" and returns it clean. Unknown keys stop the run with a hint."""
+    """"theme_overrides", already checked by override_errors(), in the shape override_css() reads."""
     if not o:
         return {}
-    if not isinstance(o, dict):
-        sys.exit("theme_overrides must be an object.")
-    known = {"light", "dark", "color_scheme", "languages", "css"}
-    if set(o) - known:
-        sys.exit(f"theme_overrides: unknown keys {sorted(set(o) - known)}; use {sorted(known)}.")
     out = {"color_scheme": o.get("color_scheme", "auto")}
-    if out["color_scheme"] not in ("auto", "dark", "light"):
-        sys.exit('theme_overrides.color_scheme: use "auto", "dark" or "light".')
-    for mode in ("light", "dark"):
-        roles = o.get(mode, {})
-        bad = set(roles) - set(ROLES)
-        if bad:
-            sys.exit(f"theme_overrides.{mode}: unknown {sorted(bad)}; use {sorted(ROLES)}.")
-        out[mode] = {k: color(v, f"theme_overrides.{mode}.{k}") for k, v in roles.items()}
-    out["languages"] = {k: color(v, f"theme_overrides.languages.{k}") for k, v in o.get("languages", {}).items()}
+    for section in ("light", "dark", "languages"):
+        out[section] = {k: v.strip() for k, v in own_keys(o.get(section, {})).items()}
     css = o.get("css", {})
-    if isinstance(css, str):
-        css = {"both": css}
-    if not isinstance(css, dict) or set(css) - {"both", "light", "dark"}:
-        sys.exit('theme_overrides.css: a string, or {"both": "...", "light": "...", "dark": "..."}.')
-    out["css"] = {k: safe_css(v, f"theme_overrides.css.{k}") for k, v in css.items()}
+    out["css"] = {"both": css} if isinstance(css, str) else own_keys(css)
     return out
 
 

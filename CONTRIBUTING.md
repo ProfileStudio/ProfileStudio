@@ -12,12 +12,17 @@ python tools/build_generator.py            # --check compares without writing
 Run it after every change in `profilestudio/` and commit both. If two branches conflict in
 `generate.py`, resolve the conflict in `profilestudio/` and run it again.
 
+`schema/profile.schema.json` is generated too, from the card metadata. After changing an option, run
+`python tools/build_schema.py` and commit the result (`--check` only compares; CI and the tests run
+it). Never edit it by hand.
+
 | Module | What it holds |
 |---|---|
 | `cards/` | One module per card: its drawing, its README lines and its `Card` metadata |
 | `registry.py` | The cards, in the order of the README, and the options that belong to no card |
 | `strings.py` | Every text, in each language |
 | `github.py` | Token, API calls, and `fetch_data()` with `DATA`, which describes what it returns |
+| `schema.py`, `validate.py`, `hints.py` | The JSON Schema of `profile.json`, the check of the file against it, and "Did you mean" |
 | `drawing.py`, `window.py`, `langs.py` | Shared drawing: text, chips, bars; window and headings of each theme; language colors |
 | `themes.py`, `styles.py` | CSS and accents of the themes; custom colors |
 | `state.py` | `ctx`, the values of the current run: `ctx.theme`, `ctx.text`, `ctx.login`... |
@@ -41,11 +46,17 @@ Run it after every change in `profilestudio/` and commit both. If two branches c
    ```
 
    `options` are its `profile.json` keys, written as JSON Schema. `default` is the value of a missing
-   key, so read it as `cfg["talks"]`; an option without `default` is required.
+   key, so read it as `cfg["talks"]`; an option without `default` is required. Give allowed values,
+   nested types, `required` and a `description` there: the schema that editors use and the check of
+   every run come from it. Only the keywords in `SCHEMA_KEYWORDS` (`validate.py`) are understood;
+   add one there, with its check, if you need more. `null` is accepted only if `type` says so.
+   For a rule a schema cannot say, add `check=talks_errors` to the `Card`: it takes `cfg`, yields
+   `(path, message)` pairs, must not fail on a value of any type and runs before any request. It
+   replaces the schema errors at and under its paths.
 2. Add its texts to every language of `strings.py`.
 3. Import it in `registry.py` and add it to `CARDS`, in its place in the README.
 4. Only if it needs data that no card uses yet: fetch it in `fetch_data()` and describe it in `DATA`.
-5. Run `python tools/build_generator.py`, add a scenario to `tests/snapshots.py`, document the options in
+5. Run `python tools/build_generator.py` and `python tools/build_schema.py`, add a scenario to `tests/snapshots.py`, document the options in
    `reference/configuration.md`, and [update the snapshots](#updating-snapshots). A card that every profile gets also
    goes in the list of files of `tests/test_snapshots.py`.
 
@@ -99,6 +110,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_snapshots.py` | Cards, `README.md` and `preview.html` match `tests/snapshots/`, byte for byte except line endings; light and dark CSS; stable output |
 | `tests/test_layout.py` | Estimated text widths stay inside cards, tiles and chips, and texts do not collide |
 | `tests/test_config.py` | Invalid `profile.json` values stop with a clear message |
+| `tests/test_schema.py` | The published schema and the validator agree; every error in one run; suggestions |
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |
 | `tests/test_bundle.py` | `generate.py` matches `profilestudio/` and works alone; what the build rejects; card metadata |
 | `tests/test_refresh.py` | What the GitHub Action commits and pushes, against temporary git repositories |

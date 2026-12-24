@@ -1,6 +1,5 @@
 """Contribution activity: a year of contributions as a heatmap, with streaks."""
 import datetime as dt
-import sys
 
 from ..card import Card, image
 from ..drawing import IW, IX, M, PX, W, svg, t
@@ -21,14 +20,16 @@ def level(n, mx):
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")  # as date.weekday()
 
 
-def check_skip_days(days):
-    """Stops before any request when "streak_skip_days" cannot be used."""
+def skip_day_errors(cfg):
+    """What is wrong with "streak_skip_days", as (path, message) pairs."""
+    days = cfg.get("streak_skip_days")
+    path = "streak_skip_days"
     if not isinstance(days, list) or any(d not in WEEKDAYS for d in days):
-        sys.exit(f"streak_skip_days: {days!r} must be a list of: {', '.join(WEEKDAYS)}.")
-    if len(set(days)) != len(days):
-        sys.exit(f"streak_skip_days: {days!r} repeats a day.")
-    if len(days) == len(WEEKDAYS):
-        sys.exit("streak_skip_days: all seven days are excluded; leave at least one.")
+        yield path, f"{path}: {days!r} must be a list of: {', '.join(WEEKDAYS)}."
+    elif len(set(days)) != len(days):
+        yield path, f"{path}: {days!r} repeats a day."
+    elif len(days) == len(WEEKDAYS):
+        yield path, f"{path}: all seven days are excluded; leave at least one."
 
 
 def daily_counts(*calendars):
@@ -114,6 +115,7 @@ ACTIVITY_CARD = Card(
     readme=activity_readme,
     section="h_activity",
     data=("calendar", "history"),
+    check=skip_day_errors,
     options={
         "streak_skip_days": {"type": "array", "items": {"enum": list(WEEKDAYS)}, "uniqueItems": True,
                              "maxItems": 6, "default": [],

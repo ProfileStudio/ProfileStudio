@@ -185,7 +185,7 @@ class TimeZoneTest(unittest.TestCase):
         with mock.patch.object(zoneinfo, "available_timezones", return_value={"America/Santiago"}), \
                 mock.patch.object(zoneinfo, "ZoneInfo", return_value=santiago) as load:
             self.assertEqual(self.today("2026-03-14T02:00", "America/Santiago"), "2026-03-13")
-        load.assert_called_once_with("America/Santiago")
+        load.assert_called_with("America/Santiago")
 
     @unittest.skipUnless("America/Santiago" in zoneinfo.available_timezones(), "no time zone data here")
     def test_real_time_zone_data(self):
@@ -234,6 +234,17 @@ class SkipDaysOptionTest(unittest.TestCase):
                             (["sunday", "sunday"], "repeats"), (list(generator.WEEKDAYS), "all seven")):
             with self.subTest(value=value):
                 self.assertIn(part, self.stops(value))
+
+    def test_listed_with_the_other_mistakes_before_github_is_called(self):
+        fixture = data(timezone="America/Nowhere", streak_skip_days=["sunday", "sunday"], tiels=[])
+        fixture["rest"], fixture["graphql"] = {}, {}  # any call would raise MissingFixture
+        with self.assertRaises(SystemExit) as caught:
+            support.run_generator(fixture)
+        message = str(caught.exception)
+        self.assertIn("data/profile.json has 3 errors:", message)
+        for part in ("timezone: unknown 'America/Nowhere'", "streak_skip_days: ['sunday', 'sunday'] repeats a day.",
+                     "tiels: unknown key. Did you mean 'tiles'?"):
+            self.assertIn(part, message)
 
     def test_the_card_uses_it(self):
         counts = {**days("2026-03-02", "2026-03-06"), **days("2026-03-09", "2026-03-13")}
