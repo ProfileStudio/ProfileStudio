@@ -3,10 +3,7 @@
 Off by default. The idea comes from the notable plugin of metrics (MIT).
 See openspec/changes/archive/2026-12-24-add-notable-contributions-card/design.md.
 """
-import html
-import re
-
-from ..card import Card, image
+from ..card import Card, own_image, remove_own
 from ..drawing import IX, M, PX, W, icon_chip_text_width, svg, t
 from ..state import ctx
 from ..styles import mono
@@ -67,17 +64,10 @@ def notable_alt(rows):
     return f"{ctx.text['notable_title']}: {names}"
 
 
-def notable_file_is_ours():
-    path = ctx.assets / NOTABLE_FILE
-    return path.is_file() and NOTABLE_MARK.encode() in path.read_bytes()
-
-
 def build_notable(cfg, external):
     rows = notable_rows(cfg, external)
     if not rows:  # no contributions elsewhere, or turned off: the image of an earlier run goes
-        if notable_file_is_ours():
-            (ctx.assets / NOTABLE_FILE).unlink()
-            print(f"  removed assets/{NOTABLE_FILE}")
+        remove_own(NOTABLE_FILE, NOTABLE_MARK)
         return {}
     top, step = PX, 32
     ph = 92 + (len(rows) - 1) * step + 28
@@ -103,10 +93,9 @@ def build_notable(cfg, external):
 
 
 def notable_readme(cfg):
-    if cfg["notable_contributions"] in (None, False) or not notable_file_is_ours():
+    if cfg["notable_contributions"] in (None, False):
         return []
-    title = re.search(r"<title>(.*?)</title>", (ctx.assets / NOTABLE_FILE).read_text(encoding="utf-8"), re.S)
-    return [image(NOTABLE_FILE, html.unescape(title.group(1)))]
+    return own_image(NOTABLE_FILE, NOTABLE_MARK)
 
 
 NOTABLE_CARD = Card(

@@ -123,8 +123,8 @@ Then one follow-up call with what applies (up to four questions):
   header** (an animated GIF / a still image / a neofetch-style info panel `fetch` / nothing) and
   **colors**: "The theme's own (Recommended)" / "My own accent color" (level 1) / "Fine-tune the
   theme's colors" (level 2). On either of the last two, follow "Own colors" below.
-- Custom → **time zone** (`timezone`), which decides when their day starts for the streaks: see
-  "Time zone and rest days" below.
+- Custom → **time zone** (`timezone`), which decides when their day starts for the streaks, and the
+  hours of the coding habits card: see "Time zone and rest days" below.
 
 Accents are keys of `ACCENTS` in `generate.py`; any of them works with `terminal`, `editor`, `ide`,
 `vim`, `notebook`, `win11`, `macos`, `browser`, `sql` and `git`. `crt` takes a phosphor (`amber`, `green`). `classic` and
@@ -210,6 +210,15 @@ Offer it **only when step 2 found contributions elsewhere** (that search, or a r
 owner in `commitContributionsByRepository`); otherwise do not mention it. Quick setup: turn it on only
 if they have merged pull requests in repositories of others, and name those repositories in the
 summary. Their organizations count as other owners: ask which to list in `exclude`.
+
+### Coding habits
+
+`coding_habits` adds a card with their commits by hour and weekday, and the main languages of those
+repositories (see `reference/configuration.md`). **It publishes the hours they usually work**, so it
+is their decision: in the custom setup, offer it and say that before they answer; in the quick setup
+leave it off and only mention it in the summary, with the same warning. Never turn it on without a
+yes. It needs their confirmed `timezone` (else it shows UTC), and with fewer than 50 commits on 10
+days in the last year there is no card: the run says how many it found.
 
 ### Custom setup: rounds 2 and 3
 
