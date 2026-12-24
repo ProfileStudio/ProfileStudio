@@ -1,7 +1,7 @@
 """Notable contributions: public repositories of other owners the user contributed to, by stars.
 
 Off by default. The idea comes from the notable plugin of metrics (MIT).
-See openspec/changes/add-notable-contributions-card/design.md.
+See openspec/changes/archive/2026-12-24-add-notable-contributions-card/design.md.
 """
 import html
 import re

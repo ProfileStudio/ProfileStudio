@@ -2518,7 +2518,7 @@ PROJECTS_CARD = Card(
 # Notable contributions: public repositories of other owners the user contributed to, by stars.
 #
 # Off by default. The idea comes from the notable plugin of metrics (MIT).
-# See openspec/changes/add-notable-contributions-card/design.md.
+# See openspec/changes/archive/2026-12-24-add-notable-contributions-card/design.md.
 
 NOTABLE_FILE = "notable-contributions.svg"
 NOTABLE_MARK = "<metadata>profilestudio:notable</metadata>"  # only a file with it is deleted or shown
@@ -3221,7 +3221,7 @@ def build_preview(cfg):
 # The quality report that closes a run: contrast, alt text, image size and motion. Warnings only.
 #
 # The checks take data and return messages; read_images() is the only part that reads files.
-# See openspec/changes/add-accessibility-checks/design.md for the limits.
+# See openspec/changes/archive/2026-12-24-add-accessibility-checks/design.md for the limits.
 
 ALT_LIMIT = 500                      # characters
 IMAGE_LIMIT = 1024 * 1024            # bytes, one image
