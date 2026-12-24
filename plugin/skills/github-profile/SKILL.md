@@ -58,6 +58,8 @@ gh api repos/<login>/<login>/readme --jq .content | base64 -d   # current profil
 gh api repos/<login>/<login>/contents/data/profile.json --jq .content | base64 -d   # made by this generator?
 gh api user/orgs --jq '.[].login'                               # org repos can be featured too
 gh api users/<login>/social_accounts --jq '.[] | [.provider, .url] | @tsv'   # public social links
+gh api -X GET search/issues -f q="author:<login> is:pr is:public is:merged -user:<login>" -f per_page=100 \
+  --jq '.items[].repository_url'                               # contributions to other people's projects
 ```
 
 Pick 6 to 8 candidate projects (pinned first, then stars, commit count, recent pushes, a real
@@ -201,6 +203,14 @@ explain that it comes from public activity and is not a measure of skill.
   one from commits: ask, and say that it will be public in the README.
 - An `http://` address is not accepted: propose the `https://` one and ask them to check that it opens.
 
+### Notable contributions
+
+`notable_contributions` adds a card with other owners' repositories (see `reference/configuration.md`).
+Offer it **only when step 2 found contributions elsewhere** (that search, or a repository of another
+owner in `commitContributionsByRepository`); otherwise do not mention it. Quick setup: turn it on only
+if they have merged pull requests in repositories of others, and name those repositories in the
+summary. Their organizations count as other owners: ask which to list in `exclude`.
+
 ### Custom setup: rounds 2 and 3
 
 Ask these when they chose custom, or switched to it from the quick preview.
@@ -213,7 +223,9 @@ Ask these when they chose custom, or switched to it from the quick preview.
    numbers. Offer one alternative set.
 3. **Existing README content** (only if step 2 found something worth keeping, such as a widget or a
    game): keep it at the bottom (`extra_sections`) / drop it.
-4. **"Made with" badge**: a small badge at the bottom right, drawn in the profile's own theme,
+4. **Notable contributions** (only with contributions elsewhere): add the card, naming the
+   repositories it would show / leave it out.
+5. **"Made with" badge**: a small badge at the bottom right, drawn in the profile's own theme,
    links to this generator. "Keep it (Recommended)" / "Remove it" (`"made_with": false`). Never add
    it as a `credits` line: the generator draws it.
 

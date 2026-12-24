@@ -96,6 +96,9 @@ def _scenarios():
              {"type": "github", "url": "https://github.com/example", "label": "Code & more"}]
     variant("links", changes={"links": links})
     variant("links-classic-es", "classic", changes={"links": links, "lang": "es"})
+    variant("notable", changes={"notable_contributions": True})
+    variant("notable-es-classic", "classic", changes={
+        "notable_contributions": {"max": 2, "exclude": ["Sample-Labs"]}, "lang": "es"})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

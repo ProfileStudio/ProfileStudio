@@ -114,18 +114,69 @@ def public_counts(login, names):
 YEARS_PER_QUERY = 5
 
 
-def fetch_year_calendars(login, years, until):
-    """{year: contribution calendar} for each of the years up to the day until, several years per query."""
+COMMIT_REPOSITORIES = (" commitContributionsByRepository(maxRepositories:100)"
+                       "{repository{nameWithOwner stargazerCount isPrivate owner{login}}}")
+
+
+def fetch_year_calendars(login, years, until, commit_repos=None):
+    """{year: contribution calendar} for each of the years up to the day until, several years per query.
+
+    commit_repos: a list to fill with the repositories committed to in those years, asked in the same queries.
+    """
     years, calendars = sorted(y for y in years if y <= until.year), {}
     for start in range(0, len(years), YEARS_PER_QUERY):
         group = years[start:start + YEARS_PER_QUERY]
         fields = " ".join(
             f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{min(f"{y}-12-31", until.isoformat())}T23:59:59Z")'
-            "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}"
+            "{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}"
+            + (COMMIT_REPOSITORIES if commit_repos is not None else "") + "}"
             for y in group)
         user = graphql(f"query YearCalendars($login:String!){{user(login:$login){{{fields}}}}}", {"login": login})["user"]
         calendars.update({y: user[f"y{y}"]["contributionCalendar"] for y in group})
+        if commit_repos is not None:
+            for y in group:
+                commit_repos += [c["repository"] for c in user[f"y{y}"]["commitContributionsByRepository"]]
     return calendars
+
+
+SEARCH_LIMIT = 1000  # results GitHub returns for one search, 100 per page
+EXTERNAL_PULLS = ("query ExternalPulls($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after)"
+                  "{issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest"
+                  "{repository{nameWithOwner stargazerCount isPrivate owner{login}}}}}}")
+
+
+def merged_elsewhere(login):
+    """The repository of every merged public pull request of the user outside their account, newest first."""
+    query = f"author:{login} is:pr is:public is:merged -user:{login} sort:created-desc"
+    repos, after = [], None
+    while True:
+        found = graphql(EXTERNAL_PULLS, {"q": query, "after": after})["search"]
+        repos += [(node or {}).get("repository") for node in found["nodes"]]
+        if not found["pageInfo"]["hasNextPage"]:
+            break
+        after = found["pageInfo"]["endCursor"]
+    if found["issueCount"] > SEARCH_LIMIT:
+        print(f"  note: {found['issueCount']} merged pull requests elsewhere; GitHub lists only the newest "
+              f"{SEARCH_LIMIT}, so their counts are a minimum")
+    return repos
+
+
+def external_repositories(login, merged, committed):
+    """Public repositories of other owners, by stars: [{"name", "stars", "prs"}].
+
+    merged: one repository per merged pull request. committed: repositories with commits, repeats allowed.
+    A repository that GitHub no longer returns is None.
+    """
+    found = {}
+    for repos, pull in ((merged, 1), (committed, 0)):
+        for repo in repos:
+            owner = ((repo or {}).get("owner") or {}).get("login")
+            if not owner or repo["isPrivate"] or owner.lower() == login.lower():
+                continue
+            entry = found.setdefault(repo["nameWithOwner"].lower(),
+                                     {"name": repo["nameWithOwner"], "stars": repo["stargazerCount"], "prs": 0})
+            entry["prs"] += pull
+    return sorted(found.values(), key=lambda r: (-r["stars"], -r["prs"], r["name"].lower()))
 
 
 # What fetch_data() returns, for the `data` of each card.
@@ -139,6 +190,13 @@ DATA = {
         "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GraphQL search",
                 "GET /users/{login}/repos"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
+    "external": {
+        "description": "Public repositories of other owners with merged pull requests (all time, the newest "
+                       "1000) or commits (every year, 100 repositories each): name, stars and prs, by stars. "
+                       "Empty unless notable_contributions is on.",
+        "api": ["GraphQL search", "GraphQL user.contributionsCollection.commitContributionsByRepository"],
+        "access": "Any personal token. Only public repositories.",
     },
     "calendar": {
         "description": "Contributions of the last year, by week and day.",
@@ -175,7 +233,9 @@ def fetch_data(cfg):
     # in a zone behind UTC, the calendar already holds days after today
     last = max((d["date"] for w in calendar["weeks"] for d in w["contributionDays"]), default="")
     until = max(ctx.today, dt.date.fromisoformat(last)) if last else ctx.today
-    history = fetch_year_calendars(login, contrib["contributionYears"], until)
+    committed = [] if cfg.get("notable_contributions") not in (None, False) else None  # {} turns the card on too
+    history = fetch_year_calendars(login, contrib["contributionYears"], until, committed)
+    external = [] if committed is None else external_repositories(login, merged_elsewhere(login), committed)
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
@@ -227,4 +287,5 @@ def fetch_data(cfg):
             "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
             "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
         })
-    return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects}
+    return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects,
+            "external": external}

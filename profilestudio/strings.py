@@ -23,6 +23,10 @@ STRINGS = {
         "made_with": "made with", "made_alt": "Made with ProfileStudio",
         "link_website": "Website", "link_blog": "Blog", "link_email": "Email", "link_portfolio": "Portfolio",
         "link_link": "Link",
+        "h_notable": "Contributions", "notable_title": "Open source contributions",
+        "notable_sub": "Public repositories of others, by stars", "notable_cmd": "oss --contributions",
+        "notable_pr": "{n} merged PR", "notable_prs": "{n} merged PRs", "notable_commits": "commits",
+        "notable_more": "{n} more",
     },
     "es": {
         "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
@@ -46,5 +50,9 @@ STRINGS = {
         "made_with": "hecho con", "made_alt": "Hecho con ProfileStudio",
         "link_website": "Sitio web", "link_blog": "Blog", "link_email": "Correo", "link_portfolio": "Portafolio",
         "link_link": "Enlace",
+        "h_notable": "Contribuciones", "notable_title": "Contribuciones open source",
+        "notable_sub": "Repositorios públicos de otros, por estrellas", "notable_cmd": "oss --contributions",
+        "notable_pr": "{n} PR fusionado", "notable_prs": "{n} PR fusionados", "notable_commits": "commits",
+        "notable_more": "{n} más",
     },
 }

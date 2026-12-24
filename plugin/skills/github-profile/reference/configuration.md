@@ -262,6 +262,34 @@ The animation stops for viewers who enabled "reduce motion" in their OS.
 
 Commits, last push date and the language bar are fetched live.
 
+## Notable contributions
+
+`notable_contributions` adds a card, after Selected work, with the public repositories of other
+owners where you have merged pull requests or commits: name, stars and merged pull requests, by
+stars. Off by default; `true` or `{}` turns it on.
+
+```json
+"notable_contributions": {"max": 5, "exclude": ["my-company", "someone/homework"]}
+```
+
+| Key | Notes |
+|---|---|
+| `max` | Rows at most, 1 to 10. Default 5. |
+| `exclude` | Owners or `owner/name` to leave out. Your organizations count as other owners: list them here if they should not show. |
+
+- **Pull requests**: merged and public, of all time. GitHub's search lists at most 1000; with more, the newest
+  1000 are counted, so the numbers are a minimum (the run says so), and excluded ones use part of them.
+- **Commits**: of every year with contributions, as GitHub counts them (default or `gh-pages` branch,
+  with an email of your account), for the 100 repositories with most commits of each year. A
+  repository with commits only says "commits" instead of a number.
+- **Left out**: your own repositories, forks included (compared without case), private ones and
+  deleted ones. Archived ones stay.
+- **Cost**: one extra request per 100 merged pull requests elsewhere (1 to 10). Commits are asked in the
+  queries the streaks already make.
+- With nothing to show there is no card and no heading, and the image of an earlier run is deleted.
+
+Idea from the `notable` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
+
 ## Languages and toolkit
 
 | Key | Notes |
