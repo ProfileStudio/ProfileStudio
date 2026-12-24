@@ -3285,6 +3285,12 @@ def quality_report(readme, files, contrast_warnings=(), cards=()):
     return [f"Quality report: {count}{skipped}"] + [f"  - {kind}: {message}" for kind, message in found]
 
 
+def printable(line, stream):
+    """line with what stream cannot encode written as escapes: a Windows pipe is often cp1252."""
+    encoding = getattr(stream, "encoding", None) or "utf-8"  # a replaced stdout may not say
+    return line.encode(encoding, "backslashreplace").decode(encoding)
+
+
 def check_quality(root, readme, contrast_warnings, cards):
     """The report of a run. It never stops it: a failure here is one more line."""
     try:
@@ -3351,7 +3357,8 @@ def main():
         print("  README.md")
     build_preview(cfg)
     print("  preview.html")
-    print("\n".join(check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})))
+    report = check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})
+    print(printable("\n".join(report), sys.stdout))
 
 
 if __name__ == "__main__":

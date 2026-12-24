@@ -1,6 +1,9 @@
 """The quality report: each check with and without its problem, and the report of real runs."""
 import base64
+import os
 import struct
+import subprocess
+import sys
 import unittest
 
 from tests import snapshots, support
@@ -173,6 +176,28 @@ class RunTest(unittest.TestCase):
     def test_readme_false_checks_the_readme_that_is_there(self):
         run = self.run_small({"README.md": b"![](x.png)\n<img src='y.png'>\n"}, readme=False)
         self.assertIn("alt text: y.png has no alt text", self.report(run))
+
+
+# A run whose console is sys.stdout, to be started with the encoding of a Windows pipe.
+PIPED_RUN = """
+import sys
+from tests import support
+data = support.load_fixture("small")
+data["config"]["extra_sections"] = [{"heading": "Talks", "html": '<img src="data/\\u65e5\\u672c\\u2192.png">'}]
+support.run_generator(data, out=sys.stdout)
+"""
+
+
+class ConsoleTest(unittest.TestCase):
+    def test_a_name_the_console_cannot_write_is_escaped(self):
+        run = subprocess.run([sys.executable, "-c", PIPED_RUN], cwd=support.REPO_ROOT, capture_output=True,
+                             env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+        self.assertEqual(run.returncode, 0, run.stderr.decode("cp1252", "replace"))
+        self.assertIn(b"  - alt text: data/\\u65e5\\u672c\\u2192.png has no alt text", run.stdout)
+
+    def test_a_stream_without_an_encoding(self):
+        for stream in (object(), type("Stream", (), {"encoding": None})()):
+            self.assertEqual(QUALITY.printable("data/\u65e5.png", stream), "data/\u65e5.png")
 
 
 class HeatmapPaletteTest(unittest.TestCase):

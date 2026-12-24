@@ -11,6 +11,7 @@ Writes assets/*.svg, README.md (unless "readme": false) and preview.html (local 
 """
 import argparse
 import datetime as dt
+import sys
 from pathlib import Path
 
 from .state import ctx
@@ -25,7 +26,7 @@ from .registry import CARDS, option_defaults
 from .validate import load_profile
 from .cards.links import remove_stale_links
 from .readme import build_preview, build_readme, current_readme
-from .quality import check_quality
+from .quality import check_quality, printable
 
 LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
 
@@ -81,7 +82,8 @@ def main():
         print("  README.md")
     build_preview(cfg)
     print("  preview.html")
-    print("\n".join(check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})))
+    report = check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})
+    print(printable("\n".join(report), sys.stdout))
 
 
 if __name__ == "__main__":
