@@ -1,5 +1,7 @@
 """Notable contributions: which repositories the card lists, what it costs and when it is absent."""
+import contextlib
 import datetime as dt
+import io
 import json
 import tempfile
 import unittest
@@ -81,7 +83,10 @@ class DataTest(unittest.TestCase):
 
             fake.graphql = graphql
 
-        external, fake = fetch(fixture_with(), paged)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            external, fake = fetch(fixture_with(), paged)
+        self.assertIn("1500 merged pull requests elsewhere", out.getvalue())  # past the limit of the search
         self.assertEqual([r["name"] for r in external if r["prs"]], ["a/first", "a/second"])
         searches = [v for q, v in fake.queries if q.startswith("query ExternalPulls")]
         self.assertEqual([v["after"] for v in searches], [None, "next"])
