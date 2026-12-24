@@ -15,6 +15,7 @@ ctx = SimpleNamespace(
     accent="cyan",     # key of ACCENTS: a color, a Linux distribution or a system color
     overrides={},      # "theme_overrides" from profile.json, already checked by load_overrides()
     scheme="auto",     # "auto" follows the viewer; "dark" or "light" always draws that palette
+    heatmap="theme",   # "heatmap_palette"
     host="github",     # host in the terminal title bar; a distro accent sets its own
     text={},           # STRINGS of the chosen language
     lang_rank={},      # language -> position in the language stack, for the fixed-palette themes

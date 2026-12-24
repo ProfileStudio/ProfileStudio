@@ -167,13 +167,14 @@ class Result:
         return self.outputs[name].decode("utf-8").replace("\r\n", "\n")
 
 
-def run_generator(fixture, files=None, profile_text=None, name="fixture", icons=None, urlopen=_no_network):
+def run_generator(fixture, files=None, profile_text=None, name="fixture", icons=None, urlopen=_no_network, out=None):
     """Runs main() in a temporary profile folder and returns everything it wrote.
 
     fixture: a dict as load_fixture() returns it; its "config" becomes data/profile.json.
     files: {relative path: bytes} to add to the folder, such as a header image.
     profile_text: written as data/profile.json instead of the config (False writes no file).
     icons: replaces the icon download (a FakeIcons); False leaves it, with urlopen answering.
+    out: the stream that stands for the console; without one, Result.stdout holds what was printed.
     Errors of the generator, SystemExit included, reach the caller.
     """
     module = load_generator()
@@ -193,17 +194,17 @@ def run_generator(fixture, files=None, profile_text=None, name="fixture", icons=
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes(content)
 
-        out = io.StringIO()
+        console = io.StringIO() if out is None else out
         with mock.patch.object(sys, "argv", ["generate.py", "--root", str(root)]), \
                 mock.patch.object(urllib.request, "urlopen", urlopen), \
-                contextlib.redirect_stdout(out):
+                contextlib.redirect_stdout(console):
             module.main()
 
         written = sorted((root / "assets").glob("*.svg")) + [root / "README.md", root / "preview.html"]
         outputs = {path.relative_to(root).as_posix(): path.read_bytes() for path in written if path.is_file()}
         cache = {path.relative_to(root).as_posix(): path.read_bytes()
                  for path in sorted((root / "data" / "icons").glob("*.json"))}
-    return Result(outputs, out.getvalue(), module, fake, cache)
+    return Result(outputs, console.getvalue() if out is None else None, module, fake, cache)
 
 
 def run_in(root, fixture, today=None):

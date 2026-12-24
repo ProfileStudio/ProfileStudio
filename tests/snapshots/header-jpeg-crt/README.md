@@ -1,4 +1,4 @@
-<img src="assets/header.svg?v=59b30a96" width="100%" alt="Nova Testfield: Junior developer · Sample Labs. I build small command line tools and note apps. Learning Go, shipping Python, and writing down what breaks along the way.">
+<img src="assets/header.svg?v=a1b6abd2" width="100%" alt="Nova Testfield: Junior developer · Sample Labs. I build small command line tools and note apps. Learning Go, shipping Python, and writing down what breaks along the way.">
 
 <img src="assets/profile-signal.svg?v=36529d42" width="100%" alt="Profile signal">
 

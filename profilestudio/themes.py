@@ -308,6 +308,11 @@ GIT_STYLE = """<style>
 .h0{fill:#1f232a}.h1,.h2,.h3,.h4{fill:@AD@}}
 </style>"""
 
+# "heatmap_palette": "colorblind". Levels 1 to 4 on light and on dark backgrounds. They differ in
+# lightness, not only in hue (measurements in openspec/changes/add-accessibility-checks/design.md).
+HEATMAP_COLORBLIND = (("#2b8fe7", "#016cc1", "#004a97", "#002472"),
+                      ("#225fa6", "#3b85cb", "#4db1f0", "#8ee4ff"))
+
 THEMES = ("terminal", "editor", "classic", "win11", "macos", "ide", "vim", "notebook", "handheld", "crt",
           "browser", "sql", "git")
 STYLES = {"terminal": TERMINAL_STYLE, "editor": EDITOR_STYLE, "classic": CLASSIC_STYLE,

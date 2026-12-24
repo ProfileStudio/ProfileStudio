@@ -101,7 +101,7 @@ class AcceptedValueTest(ConfigTest):
 
     def test_hard_to_read_colors_only_warn(self):
         out = run({"theme_overrides": {"light": {"text": "#eeeeee"}}})
-        self.assertIn("contrast warning: light: text #eeeeee", out.stdout)
+        self.assertIn("- contrast: light: text #eeeeee", out.stdout)
         self.assertIn("assets/header.svg", out.outputs)
 
     def test_default_colors_do_not_warn(self):

@@ -79,6 +79,18 @@ data/profile.json has 2 errors:
 | `streak_skip_days` | weekdays that do not break a streak: `monday` to `sunday`, at most six | `[]` |
 | `tiles` | up to four of the metrics below | `repos`, `contributions`, `prs`, `production` |
 | `level` | `true` adds an overall level (1 to 10) to the profile signal card | `false` |
+| `heatmap_palette` | `theme` keeps the colors of the activity map; `colorblind` draws it with a blue ramp (below) | `theme` |
+
+### Color-blind friendly activity map
+
+`"heatmap_palette": "colorblind"` draws the four levels of the activity map and its legend with one
+blue ramp whose steps differ in lightness, so they can be told apart with protanopia, deuteranopia,
+tritanopia and in grayscale, in all 13 themes, light and dark. Nothing else on the card changes.
+
+What wins, from weakest to strongest: the theme, `accent`, `heatmap_palette`, `theme_overrides`. So
+with `colorblind` the map ignores `accent`; `theme_overrides.light.heatmap_empty` (or `dark`) still
+sets the empty days, and `theme_overrides.css` can restyle the levels (`.h1` to `.h4`). It also
+replaces the fixed colors of `classic`, `handheld` and the phosphor of `crt`.
 
 ## Streaks and time zone
 
@@ -199,8 +211,27 @@ Roles, the same in every theme:
 | `status_live`, `status_wip` | the dot of a project in production and of a prototype |
 
 Colors are `#rgb`, `#rrggbb`, `rgb(...)`, `hsl(...)` or a CSS color name. A typo in a key or a
-color stops the run with the list of valid ones. The generator also prints a `contrast warning`
-when text (under 4.5:1), muted text or the accent (under 3:1) is hard to read on the background.
+color stops the run with the list of valid ones. The [quality report](#quality-report) warns when
+text (under 4.5:1), muted text or the accent (under 3:1) is hard to read on the background.
+
+## Quality report
+
+Every run ends with a report of what would make the profile harder to use, or one line saying that
+nothing was found. Its warnings never stop the run or change the exit code.
+
+| Check | Warns when |
+|---|---|
+| contrast | text, muted text or the accent is hard to read on the background |
+| alt text | an image of the README has no `alt`, one over 500 characters, or `alt=""` on a card or on the only content of a link. Elsewhere `alt=""` marks a decorative image and is accepted |
+| size | an image is over 1 MiB, or all of them over 3 MiB (bytes on disk; the message names the file) |
+| motion | something keeps moving with "reduce motion" on: CSS animation without a `prefers-reduced-motion` rule, SMIL (`<animate>` and family), or an animated GIF, APNG or WebP |
+
+It checks the images of `README.md` (with `"readme": false`, of your own file), including the HTML of
+`extra_sections`. Remote images are not downloaded; the report says how many it skipped. The limits
+are this project's budgets: GitHub documents none for README images.
+
+To fix a motion warning on a header, turn the GIF into a sprite sheet with `scripts/frames.py`
+instead of using an animated WebP or PNG as `portrait`.
 
 ## Header, right side
 

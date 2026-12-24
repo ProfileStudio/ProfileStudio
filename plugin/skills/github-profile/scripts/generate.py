@@ -30,6 +30,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 import zoneinfo
+from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable, NamedTuple
@@ -52,6 +53,7 @@ ctx = SimpleNamespace(
     accent="cyan",     # key of ACCENTS: a color, a Linux distribution or a system color
     overrides={},      # "theme_overrides" from profile.json, already checked by load_overrides()
     scheme="auto",     # "auto" follows the viewer; "dark" or "light" always draws that palette
+    heatmap="theme",   # "heatmap_palette"
     host="github",     # host in the terminal title bar; a distro accent sets its own
     text={},           # STRINGS of the chosen language
     lang_rank={},      # language -> position in the language stack, for the fixed-palette themes
@@ -457,6 +459,11 @@ GIT_STYLE = """<style>
 .h0{fill:#1f232a}.h1,.h2,.h3,.h4{fill:@AD@}}
 </style>"""
 
+# "heatmap_palette": "colorblind". Levels 1 to 4 on light and on dark backgrounds. They differ in
+# lightness, not only in hue (measurements in openspec/changes/add-accessibility-checks/design.md).
+HEATMAP_COLORBLIND = (("#2b8fe7", "#016cc1", "#004a97", "#002472"),
+                      ("#225fa6", "#3b85cb", "#4db1f0", "#8ee4ff"))
+
 THEMES = ("terminal", "editor", "classic", "win11", "macos", "ide", "vim", "notebook", "handheld", "crt",
           "browser", "sql", "git")
 STYLES = {"terminal": TERMINAL_STYLE, "editor": EDITOR_STYLE, "classic": CLASSIC_STYLE,
@@ -490,7 +497,7 @@ DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme:dark\)\{(.*?\})\}", re.S
 def style():
     light, dark = ACCENTS.get(ctx.accent, ACCENTS["cyan"])
     css = STYLES[ctx.theme]
-    extra = override_css()
+    extra = heatmap_css() + override_css()  # "theme_overrides" comes last, so it wins
     if extra:
         css = css.replace("</style>", extra + "</style>")
     css = css.replace("@AL@", light).replace("@AD@", dark).replace("@P@", phosphor())
@@ -499,6 +506,19 @@ def style():
     elif ctx.scheme == "light":
         css = DARK_BLOCK.sub("", css)
     return css
+
+
+def heatmap_css():
+    """CSS of "heatmap_palette": the four levels of the activity map, in place of the theme's and accent."""
+    if ctx.heatmap != "colorblind":
+        return ""
+    light, dark = ("".join(f".h{level}{{fill:{color};fill-opacity:1}}" for level, color in enumerate(ramp, 1))
+                   for ramp in HEATMAP_COLORBLIND)
+    if ctx.theme == "crt":  # one palette, on a dark screen
+        return dark
+    if ctx.theme in ("classic", "handheld"):  # one palette, on a light or middle background
+        return light
+    return f"{light}@media (prefers-color-scheme:dark){{{dark}}}"
 
 
 # ── custom colors: accent (level 1) and theme_overrides (level 2) ──
@@ -1937,8 +1957,10 @@ def build_header(cfg):
         body += t(IX, top + 40, "READY.", 16, "t2", mono=True)
         # the cursor is a tspan, so it follows the name whatever font the viewer has
         name = t(IX, top + 86, cfg["name"], 40, "ac", "700", mono=True)
-        body += name[:-7] + ('<tspan>█<animate attributeName="opacity" values="1;1;0;0" dur="1.1s" '
-                             'repeatCount="indefinite"/></tspan></text>')
+        body += name[:-7] + '<tspan class="cur">█</tspan></text>'
+        body += ("<style>.cur{animation:cur 1.1s linear infinite}"  # CSS, so reduced motion can stop it
+                 "@keyframes cur{0%,33.333%{fill-opacity:1}66.667%,100%{fill-opacity:0}}"
+                 "@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>")
         body += t(IX, top + 112, cfg["role"], 17, "t1", mono=True)
     elif ctx.theme == "classic":
         body += t(IX, top + 82, cfg["name"], 32, "t1", "700")
@@ -2648,6 +2670,9 @@ ACTIVITY_CARD = Card(
     data=("calendar", "history"),
     check=skip_day_errors,
     options={
+        "heatmap_palette": {"type": "string", "enum": ["theme", "colorblind"], "default": "theme",
+                            "description": "Colors of the activity map: the theme's own, or a color-blind "
+                                           "friendly blue ramp that replaces them and the accent."},
         "streak_skip_days": {"type": "array", "items": {"enum": list(WEEKDAYS)}, "uniqueItems": True,
                              "maxItems": 6, "default": [],
                              "description": "Weekdays that do not break a streak when they have no contributions."},
@@ -2953,6 +2978,12 @@ def readme_text(cfg):
     return "\n".join(out) + "\n"
 
 
+def current_readme(cfg):
+    """README.md as visitors see it. With "readme": false there may be none: what it would say."""
+    path = ctx.root / "README.md"
+    return path.read_text(encoding="utf-8") if path.is_file() else readme_text(cfg)
+
+
 PREVIEW = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Profile preview</title>
@@ -2976,15 +3007,298 @@ def build_preview(cfg):
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
-    path = ctx.root / "README.md"  # with "readme": false there may be none: preview what it would say
-    text = path.read_text(encoding="utf-8") if path.is_file() else readme_text(cfg)
-    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, text)
+    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, current_readme(cfg))
     out = []
     for line in readme.splitlines():
         m = re.match(r"##\s+(.*)", line)
         # a blank line separates paragraphs on GitHub; mimic it so inline tags don't merge
         out.append(f"<h2>{m.group(1)}</h2>" if m else line if line.strip() else '<div style="height:10px"></div>')
     (ctx.root / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", "\n".join(out)), encoding="utf-8")
+
+
+# ───────────────────────── profilestudio/quality.py ─────────────────────────
+# The quality report that closes a run: contrast, alt text, image size and motion. Warnings only.
+#
+# The checks take data and return messages; read_images() is the only part that reads files.
+# See openspec/changes/add-accessibility-checks/design.md for the limits.
+
+ALT_LIMIT = 500                      # characters
+IMAGE_LIMIT = 1024 * 1024            # bytes, one image
+TOTAL_LIMIT = 3 * 1024 * 1024        # bytes, all the images of the README
+
+
+class ReadmeImage(NamedTuple):
+    src: str
+    alt: object  # None without the attribute
+    lone_link: bool = False  # it is all that names a link
+
+
+# ── images of the README ──
+CODE = re.compile(r"^(```|~~~).*?^\1\s*?$|<[^<>]*>|`[^`\n]*`", re.M | re.S)
+MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?[^)]*\)")
+MD_LINKED = re.compile(r"\[\s*(<img\b[^>]*>)\s*\]\([^)]*\)")
+
+
+def markdown_to_html(text):
+    """Enough Markdown for the images: code is left out, ![alt](src) and links around it become HTML."""
+    text = CODE.sub(lambda m: m.group(0) if m.group(0).startswith("<") else "", text)
+    text = MD_IMAGE.sub(lambda m: f'<img src="{m.group(2)}" alt="{m.group(1).replace(chr(34), "&quot;")}">', text)
+    return MD_LINKED.sub(r"<a>\1</a>", text)
+
+
+class ImageCollector(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.images = []  # ReadmeImage
+        self.sources = []  # of <source> in <picture>, which carry no alt
+        self.link = None  # (named, [positions of its images]) of the open <a>
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a":
+            named = any((attrs.get(k) or "").strip() for k in ("aria-label", "title"))
+            self.link = [named, []]
+        elif tag == "img":
+            alt = attrs["alt"] or "" if "alt" in attrs else None
+            if self.link:
+                self.link[1].append(len(self.images))
+                if (alt or "").strip():
+                    self.link[0] = True
+            self.images.append(ReadmeImage(attrs.get("src") or "", alt))
+        elif tag == "source":
+            self.sources += [part.split()[0] for part in (attrs.get("srcset") or "").split(",") if part.split()]
+
+    def handle_data(self, data):
+        if self.link and data.strip():
+            self.link[0] = True
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.link:
+            named, positions = self.link
+            if not named:
+                for i in positions:
+                    self.images[i] = self.images[i]._replace(lone_link=True)
+            self.link = None
+
+
+def readme_images(text):
+    """(images with alt text, sources of <picture>) of a README."""
+    parser = ImageCollector()
+    parser.feed(markdown_to_html(text))
+    parser.close()
+    return parser.images, parser.sources
+
+
+def local_path(src):
+    """The path inside the repository that src points to, or None for remote and data: images."""
+    if not src or src.startswith("//") or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", src):
+        return None
+    path = unquote(re.split(r"[?#]", src)[0]).lstrip("/")
+    while path.startswith("./"):
+        path = path[2:]
+    return path or None
+
+
+def read_images(root, sources):
+    """{path: bytes} of the local images that exist inside root."""
+    files, base = {}, root.resolve()
+    for src in sources:
+        path = local_path(src)
+        if path is None or path in files:
+            continue
+        try:
+            found = (base / path).resolve()
+            found.relative_to(base)  # a path that leaves the repository is not part of it
+            files[path] = found.read_bytes()
+        except (OSError, ValueError):
+            continue
+    return files
+
+
+# ── alt text ──
+def alt_warnings(images, cards=()):
+    """cards: paths of the images this run generated."""
+    out = []
+    for image_ in images:
+        path = local_path(image_.src)
+        name = path or image_.src[:60]
+        if image_.alt is None:
+            out.append(f"{name} has no alt text")
+        elif not image_.alt.strip():
+            if image_.lone_link:
+                out.append(f"{name} has an empty alt text and is all its link holds: the link has no name")
+            elif path in cards or image_.alt:  # only spaces is not the decorative ""
+                out.append(f"{name} has an empty alt text")
+        elif len(image_.alt) > ALT_LIMIT:
+            out.append(f"{name} has {len(image_.alt)} characters of alt text (limit: {ALT_LIMIT})")
+    return list(dict.fromkeys(out))
+
+
+# ── size ──
+def readable_size(size):
+    return f"{size / 1024 / 1024:.2f} MB" if size >= 1024 * 1024 else f"{size / 1024:.0f} KB"
+
+
+def size_warnings(files):
+    """files: {path: bytes}."""
+    out = [f"{path} is {readable_size(len(data))} (budget per image: {readable_size(IMAGE_LIMIT)})"
+           for path, data in files.items() if len(data) > IMAGE_LIMIT]
+    total = sum(map(len, files.values()))
+    if total > TOTAL_LIMIT:
+        largest = max(files, key=lambda path: len(files[path]))
+        out.append(f"the {len(files)} images add up to {readable_size(total)} (budget: {readable_size(TOTAL_LIMIT)}); "
+                   f"the largest is {largest}, {readable_size(len(files[largest]))}")
+    return out
+
+
+# ── motion ──
+SMIL = re.compile(r"<(?:[\w-]+:)?(animate|animateTransform|animateMotion|animateColor|set)(?=[\s/>])")
+DATA_IMAGE = re.compile(r"data:image/(?:gif|png|apng|webp|svg\+xml);base64,([A-Za-z0-9+/=\s]+)")
+
+
+def gif_frames(data):
+    """Number of frames of a GIF, counted up to 2."""
+    i, frames = 13, 0
+    if len(data) > 10 and data[10] & 0x80:
+        i += 3 * 2 ** ((data[10] & 7) + 1)
+    while i < len(data) and frames < 2:
+        if data[i] == 0x2C and i + 9 < len(data):  # image
+            frames += 1
+            flags = data[i + 9]
+            i += 10 + (3 * 2 ** ((flags & 7) + 1) if flags & 0x80 else 0) + 1
+        elif data[i] == 0x21:  # extension
+            i += 2
+        else:
+            break
+        while i < len(data) and data[i]:  # sub-blocks
+            i += data[i] + 1
+        i += 1
+    return frames
+
+
+def png_is_animated(data):
+    """An APNG announces its frames in an acTL chunk before the first image data."""
+    i = 8
+    while i + 8 <= len(data):
+        length, tag = int.from_bytes(data[i:i + 4], "big"), data[i + 4:i + 8]
+        if tag == b"acTL":
+            return int.from_bytes(data[i + 8:i + 12], "big") > 1
+        if tag == b"IDAT":
+            break
+        i += 12 + length
+    return False
+
+
+def css_blocks(css):
+    """(prelude, body) of each top-level block."""
+    depth, start, open_at = 0, 0, 0
+    for i, char in enumerate(css):
+        if char == "{":
+            if not depth:
+                open_at = i
+            depth += 1
+        elif char == "}" and depth:
+            depth -= 1
+            if not depth:
+                yield css[start:open_at].split(";")[-1].strip(), css[open_at + 1:i]
+                start = i + 1
+
+
+def css_animations(css, animated, stopped, reduce=False):
+    """Collects the selectors that animate and those a reduced-motion block stops."""
+    for prelude, body in css_blocks(css):
+        if prelude.startswith("@media"):
+            query = prelude.replace(" ", "")
+            if "prefers-reduced-motion:no-preference" not in query:  # what is in there is safe
+                css_animations(body, animated, stopped, reduce or "prefers-reduced-motion" in query)
+        elif not prelude.startswith("@"):
+            selectors = [s.strip() for s in prelude.split(",")]
+            declarations = [d.split(":", 1) for d in body.split(";") if ":" in d]
+            for name, value in ((n.strip().lower(), v.replace("!important", "").strip().lower())
+                                for n, v in declarations):
+                still = (name in ("animation", "animation-name") and value == "none") or \
+                        (name == "animation-play-state" and value == "paused")
+                if reduce and still:
+                    stopped.update(selectors)
+                elif not reduce and name in ("animation", "animation-name") and value != "none":
+                    animated.update(selectors)
+
+
+def moving_css(svg):
+    """Selectors of an SVG whose CSS animation goes on under reduced motion."""
+    css = "".join(re.findall(r"<style[^>]*>(.*?)</style>", svg, re.S))
+    css = re.sub(r"/\*.*?\*/|<!\[CDATA\[|\]\]>", "", css, flags=re.S)
+    animated, stopped = set(), set()
+    css_animations(css, animated, stopped)
+    for style_ in re.findall(r"""<[^>]*\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')""", svg):
+        if re.search(r"(?:^|;)\s*animation(?:-name)?\s*:(?!\s*none)", "".join(style_)):
+            animated.add("style attribute")
+    return set() if "*" in stopped else animated - stopped
+
+
+def motion_reasons(data, depth=0):
+    """Why an image moves whatever the viewer asks for: a set of short texts."""
+    if data[:4] == b"GIF8":
+        return {"an animated GIF"} if gif_frames(data) > 1 else set()
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return {"an animated PNG"} if png_is_animated(data) else set()
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return {"an animated WebP"} if data[12:16] == b"VP8X" and len(data) > 20 and data[20] & 2 else set()
+    if b"<svg" not in data[:2000]:
+        return set()
+    svg = data.decode("utf-8", errors="replace")
+    reasons = {f"SMIL <{tag}>" for tag in SMIL.findall(svg)}
+    reasons |= {f"CSS animation on {selector}" for selector in moving_css(svg)}
+    if depth < 2:
+        for encoded in DATA_IMAGE.findall(svg):
+            try:
+                reasons |= motion_reasons(base64.b64decode(encoded), depth + 1)
+            except ValueError:
+                pass
+    return reasons
+
+
+def motion_warnings(files):
+    """files: {path: bytes}."""
+    out = []
+    for path, data in files.items():
+        reasons = motion_reasons(data)
+        if reasons:
+            hint = "; scripts/frames.py makes a header that stops" if any("animated" in r for r in reasons) else ""
+            out.append(f"{path} keeps moving under reduced motion: {', '.join(sorted(reasons))}{hint}")
+    return out
+
+
+# ── report ──
+def quality_report(readme, files, contrast_warnings=(), cards=()):
+    """The lines to print. readme: its text; files: what read_images() found for it."""
+    images, sources = readme_images(readme)
+    remote = {src for src in [i.src for i in images] + sources if src and local_path(src) is None}
+    skipped = f" ({len(remote)} remote image(s) not checked)" if remote else ""
+    found = [("contrast", w) for w in contrast_warnings]
+    found += [("alt text", w) for w in alt_warnings(images, cards)]
+    found += [("size", w) for w in size_warnings(files)]
+    found += [("motion", w) for w in motion_warnings(files)]
+    if not found:
+        return [f"Quality report: no problems found{skipped}."]
+    count = "1 warning" if len(found) == 1 else f"{len(found)} warnings"
+    return [f"Quality report: {count}{skipped}"] + [f"  - {kind}: {message}" for kind, message in found]
+
+
+def printable(line, stream):
+    """line with what stream cannot encode written as escapes: a Windows pipe is often cp1252."""
+    encoding = getattr(stream, "encoding", None) or "utf-8"  # a replaced stdout may not say
+    return line.encode(encoding, "backslashreplace").decode(encoding)
+
+
+def check_quality(root, readme, contrast_warnings, cards):
+    """The report of a run. It never stops it: a failure here is one more line."""
+    try:
+        images, sources = readme_images(readme)
+        files = read_images(root, [i.src for i in images] + sources)
+        return quality_report(readme, files, contrast_warnings, cards)
+    except Exception as error:  # the cards are already written
+        return [f"Quality report: could not be completed ({type(error).__name__}: {error})."]
 
 
 # ───────────────────────── profilestudio/main.py ─────────────────────────
@@ -3015,8 +3329,7 @@ def main():
         ctx.accent = "custom"
     ctx.overrides = load_overrides(cfg["theme_overrides"])  # level 2: colors of a built-in theme
     ctx.scheme = ctx.overrides.get("color_scheme", "auto")
-    for warning in palette_report():
-        print(f"  contrast warning: {warning}")
+    ctx.heatmap = cfg["heatmap_palette"]
     ctx.host = cfg["host"] or DISTRO_HOSTS.get(ctx.accent, "github")
     ctx.text = STRINGS[cfg["lang"]]
     ctx.token = get_token()
@@ -3044,6 +3357,8 @@ def main():
         print("  README.md")
     build_preview(cfg)
     print("  preview.html")
+    report = check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})
+    print(printable("\n".join(report), sys.stdout))
 
 
 if __name__ == "__main__":

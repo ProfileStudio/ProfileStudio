@@ -59,6 +59,8 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
   streak ever. Set `timezone` (`America/Santiago` or `-03:00`) so "today" is your day, and
   `streak_skip_days` for rest days that do not break a streak. Ideas from
   [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
+- **Accessibility**: a quality report after every run (contrast, alt text, image size, reduced
+  motion) and a color-blind friendly heatmap.
 - English or Spanish, `README.md` generated from one `profile.json`, and an optional weekly
   refresh with a GitHub Action.
 
@@ -159,8 +161,20 @@ Change colors in `data/profile.json`, without touching the script, so you keep g
   numbers, language colors and extra CSS, per mode. `"color_scheme": "dark"` keeps it dark for
   everyone.
 
-The generator warns when a color is hard to read. All keys:
+The quality report warns when a color is hard to read. All keys:
 [`configuration.md`](plugin/skills/github-profile/reference/configuration.md#custom-colors).
+
+## Accessibility and quality report
+
+Every run ends with a short report: text that is hard to read, images without alt text (or with far
+too much), images over 1 MiB (3 MiB together) and animation that ignores "reduce motion". These are
+warnings; they never stop a run. Details:
+[`configuration.md`](plugin/skills/github-profile/reference/configuration.md#quality-report).
+
+`"heatmap_palette": "colorblind"` draws the activity map with a blue ramp that differs in lightness,
+readable with any kind of color blindness, in every theme. The idea of color-blind friendly options
+comes from [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats)
+(MIT).
 
 ## How it works
 
@@ -168,7 +182,8 @@ The generator warns when a color is hard to read. All keys:
   files. Nothing is hosted elsewhere, so nothing can go down.
 - GitHub shows README images as `<img>`. Inside an SVG, CSS still works there, so each card carries
   `prefers-color-scheme` colors for both themes, and the header animation is a CSS sprite sheet
-  that steps one frame at a time. It stops for viewers who prefer reduced motion.
+  that steps one frame at a time. It and the blinking cursor of `crt` stop for viewers who prefer
+  reduced motion.
 - Text in SVG does not wrap, so the generator wraps it by estimated width, on the safe side.
 
 ## Good to know

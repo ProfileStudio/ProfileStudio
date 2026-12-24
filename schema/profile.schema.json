@@ -653,6 +653,15 @@
       "default": true,
       "description": "Logo before each tool: true in the color of the text, \"brand\" in the brand color, false for text only."
     },
+    "heatmap_palette": {
+      "type": "string",
+      "enum": [
+        "theme",
+        "colorblind"
+      ],
+      "default": "theme",
+      "description": "Colors of the activity map: the theme's own, or a color-blind friendly blue ramp that replaces them and the accent."
+    },
     "streak_skip_days": {
       "type": "array",
       "items": {
