@@ -61,6 +61,8 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   racha histórica. Con `timezone` (`America/Santiago` o `-03:00`), "hoy" es tu día; con
   `streak_skip_days` eliges días de descanso que no cortan la racha. Ideas de
   [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
+- **Accesibilidad**: un informe de calidad tras cada ejecución (contraste, texto alternativo, peso
+  de las imágenes, movimiento reducido) y un mapa de actividad apto para daltonismo.
 - Inglés o español, `README.md` generado desde un solo `profile.json` y una actualización semanal
   opcional con una GitHub Action.
 
@@ -164,8 +166,20 @@ actualizaciones:
   las cifras, colores de lenguajes y CSS adicional, por modo. `"color_scheme": "dark"` lo deja
   siempre oscuro.
 
-El generador avisa cuando un color se lee mal. Todas las claves (en inglés):
+El informe de calidad avisa cuando un color se lee mal. Todas las claves (en inglés):
 [`configuration.md`](plugin/skills/github-profile/reference/configuration.md#custom-colors).
+
+## Accesibilidad e informe de calidad
+
+Cada ejecución termina con un informe breve: textos que se leen mal, imágenes sin texto alternativo
+(o con uno larguísimo), imágenes de más de 1 MiB (3 MiB entre todas) y animaciones que ignoran
+"reducir movimiento". Son avisos: nunca detienen la ejecución. Detalles (en inglés):
+[`configuration.md`](plugin/skills/github-profile/reference/configuration.md#quality-report).
+
+`"heatmap_palette": "colorblind"` dibuja el mapa de actividad con una escala de azules que cambia en
+luminosidad, legible con cualquier tipo de daltonismo, en todos los temas. La idea de ofrecer
+opciones para daltonismo viene de
+[github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
 
 ## Cómo funciona
 
@@ -173,8 +187,8 @@ El generador avisa cuando un color se lee mal. Todas las claves (en inglés):
   SVG simples. Nada queda alojado en servicios externos, así que nada puede caerse.
 - GitHub muestra las imágenes del README como `<img>`. Dentro de un SVG el CSS sigue funcionando, así
   que cada tarjeta lleva colores `prefers-color-scheme` para ambos temas, y la animación de la
-  cabecera es una hoja de sprites CSS que avanza un fotograma a la vez. Se detiene para quien
-  prefiere movimiento reducido.
+  cabecera es una hoja de sprites CSS que avanza un fotograma a la vez. Se detiene, igual que el
+  cursor parpadeante de `crt`, para quien prefiere movimiento reducido.
 - El texto en SVG no hace saltos de línea, así que el generador lo corta según un ancho estimado,
   con margen de seguridad.
 

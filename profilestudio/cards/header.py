@@ -223,8 +223,10 @@ def build_header(cfg):
         body += t(IX, top + 40, "READY.", 16, "t2", mono=True)
         # the cursor is a tspan, so it follows the name whatever font the viewer has
         name = t(IX, top + 86, cfg["name"], 40, "ac", "700", mono=True)
-        body += name[:-7] + ('<tspan>█<animate attributeName="opacity" values="1;1;0;0" dur="1.1s" '
-                             'repeatCount="indefinite"/></tspan></text>')
+        body += name[:-7] + '<tspan class="cur">█</tspan></text>'
+        body += ("<style>.cur{animation:cur 1.1s linear infinite}"  # CSS, so reduced motion can stop it
+                 "@keyframes cur{0%,33.333%{fill-opacity:1}66.667%,100%{fill-opacity:0}}"
+                 "@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>")
         body += t(IX, top + 112, cfg["role"], 17, "t1", mono=True)
     elif ctx.theme == "classic":
         body += t(IX, top + 82, cfg["name"], 32, "t1", "700")

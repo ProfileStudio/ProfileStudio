@@ -24,7 +24,8 @@ from .badge import build_badge
 from .registry import CARDS, option_defaults
 from .validate import load_profile
 from .cards.links import remove_stale_links
-from .readme import build_preview, build_readme
+from .readme import build_preview, build_readme, current_readme
+from .quality import check_quality
 
 LISTED_LAST = ("signal", "activity")  # these are drawn, and listed in the console, after the other cards
 
@@ -52,8 +53,7 @@ def main():
         ctx.accent = "custom"
     ctx.overrides = load_overrides(cfg["theme_overrides"])  # level 2: colors of a built-in theme
     ctx.scheme = ctx.overrides.get("color_scheme", "auto")
-    for warning in palette_report():
-        print(f"  contrast warning: {warning}")
+    ctx.heatmap = cfg["heatmap_palette"]
     ctx.host = cfg["host"] or DISTRO_HOSTS.get(ctx.accent, "github")
     ctx.text = STRINGS[cfg["lang"]]
     ctx.token = get_token()
@@ -81,6 +81,7 @@ def main():
         print("  README.md")
     build_preview(cfg)
     print("  preview.html")
+    print("\n".join(check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})))
 
 
 if __name__ == "__main__":

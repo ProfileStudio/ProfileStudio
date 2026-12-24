@@ -38,6 +38,12 @@ def readme_text(cfg):
     return "\n".join(out) + "\n"
 
 
+def current_readme(cfg):
+    """README.md as visitors see it. With "readme": false there may be none: what it would say."""
+    path = ctx.root / "README.md"
+    return path.read_text(encoding="utf-8") if path.is_file() else readme_text(cfg)
+
+
 PREVIEW = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Profile preview</title>
@@ -61,9 +67,7 @@ def build_preview(cfg):
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
-    path = ctx.root / "README.md"  # with "readme": false there may be none: preview what it would say
-    text = path.read_text(encoding="utf-8") if path.is_file() else readme_text(cfg)
-    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, text)
+    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, current_readme(cfg))
     out = []
     for line in readme.splitlines():
         m = re.match(r"##\s+(.*)", line)

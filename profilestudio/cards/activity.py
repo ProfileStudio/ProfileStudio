@@ -117,6 +117,9 @@ ACTIVITY_CARD = Card(
     data=("calendar", "history"),
     check=skip_day_errors,
     options={
+        "heatmap_palette": {"type": "string", "enum": ["theme", "colorblind"], "default": "theme",
+                            "description": "Colors of the activity map: the theme's own, or a color-blind "
+                                           "friendly blue ramp that replaces them and the accent."},
         "streak_skip_days": {"type": "array", "items": {"enum": list(WEEKDAYS)}, "uniqueItems": True,
                              "maxItems": 6, "default": [],
                              "description": "Weekdays that do not break a streak when they have no contributions."},

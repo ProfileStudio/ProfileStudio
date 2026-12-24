@@ -135,11 +135,15 @@ offset (`-03:00`, needs nothing). Without an answer leave the default, `UTC`. Ad
 `"streak_skip_days"` (for example `["saturday", "sunday"]`) only when they want rest days that do
 not break a streak.
 
+**Color blindness.** When they ask for an accessible or color-blind friendly profile, or say they
+cannot tell the colors of the activity map apart, set `"heatmap_palette": "colorblind"`: it replaces
+the map's colors in every theme, the accent included.
+
 **Own colors.** When the user names colors, a brand or a mood ("black and silver", "my company's
 blue"), do not edit `generate.py`: use `accent` as a color (level 1) and `theme_overrides` (level 2),
 both in `reference/configuration.md`. Propose the palette as hex values for light and dark, ask
-whether it should follow the viewer's theme or always be dark, and fix every `contrast warning` the
-generator prints before the preview. A profile whose `scripts/generate.py` differs from the
+whether it should follow the viewer's theme or always be dark, and fix every `contrast` warning of
+the quality report before the preview. A profile whose `scripts/generate.py` differs from the
 official one (step 2) is a fork: offer to move its color changes into `profile.json` so it gets
 updates again, and say what cannot move (new drawings need code).
 
@@ -270,6 +274,12 @@ ignored.
 
 `gh repo create` makes a public repository: ask before running it. GitHub shows the README of a
 public repository named exactly like the account on the profile page.
+
+**Read the quality report.** The run ends with `Quality report: ...`. When it has warnings, fix the
+ones that are yours to fix (colors you proposed, alt text in `extra_sections` HTML) and run again,
+then tell the person each one that is left in plain words: what it is, which file, and how to fix
+it. They are warnings, not errors: the choice is theirs. Say so too when the report is clean. Never
+invent alt text about an image you have not seen.
 
 Open `preview.html` (it imitates GitHub's README column). Check both themes (OS theme, or Chromium
 DevTools → Rendering → "Emulate CSS prefers-color-scheme") and that the header animates. In a

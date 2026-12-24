@@ -3,7 +3,7 @@ import re
 
 from .hints import suggestion
 from .state import ctx
-from .themes import ACCENTS, CRT_PHOSPHOR, STYLES
+from .themes import ACCENTS, CRT_PHOSPHOR, HEATMAP_COLORBLIND, STYLES
 
 DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme:dark\)\{(.*?\})\}", re.S)
 
@@ -11,7 +11,7 @@ DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme:dark\)\{(.*?\})\}", re.S
 def style():
     light, dark = ACCENTS.get(ctx.accent, ACCENTS["cyan"])
     css = STYLES[ctx.theme]
-    extra = override_css()
+    extra = heatmap_css() + override_css()  # "theme_overrides" comes last, so it wins
     if extra:
         css = css.replace("</style>", extra + "</style>")
     css = css.replace("@AL@", light).replace("@AD@", dark).replace("@P@", phosphor())
@@ -20,6 +20,19 @@ def style():
     elif ctx.scheme == "light":
         css = DARK_BLOCK.sub("", css)
     return css
+
+
+def heatmap_css():
+    """CSS of "heatmap_palette": the four levels of the activity map, in place of the theme's and accent."""
+    if ctx.heatmap != "colorblind":
+        return ""
+    light, dark = ("".join(f".h{level}{{fill:{color};fill-opacity:1}}" for level, color in enumerate(ramp, 1))
+                   for ramp in HEATMAP_COLORBLIND)
+    if ctx.theme == "crt":  # one palette, on a dark screen
+        return dark
+    if ctx.theme in ("classic", "handheld"):  # one palette, on a light or middle background
+        return light
+    return f"{light}@media (prefers-color-scheme:dark){{{dark}}}"
 
 
 # ── custom colors: accent (level 1) and theme_overrides (level 2) ──
