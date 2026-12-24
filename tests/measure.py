@@ -14,10 +14,19 @@ MONO_THEMES = ("vim", "handheld", "crt", "sql")  # their body font is monospace 
 CONTAINERS = ("tile", "chip", "pill", "field", "tip")  # classes of boxes that hold text
 
 
+def typed_lines(element):
+    """The lines of a <text> of "typing", [] in any other."""
+    return ["".join(child.itertext()) for child in element
+            if child.get("class", "")[:1] == "w" and child.get("class")[1:].isdigit()]
+
+
 class Text:
     def __init__(self, element, theme):
         self.text = "".join(
             (child.text or "") for child in element.iter() if child.tag in (SVG + "text", SVG + "tspan"))
+        lines = typed_lines(element)
+        if lines:  # they take turns: the room is the one of the longest, with its prompt and cursor
+            self.text = self.text.replace("".join(lines), max(lines, key=len))
         self.size = float(element.get("font-size"))
         self.x, self.y = float(element.get("x")), float(element.get("y"))
         classes = element.get("class", "").split()

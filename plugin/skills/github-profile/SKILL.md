@@ -211,6 +211,27 @@ owner in `commitContributionsByRepository`); otherwise do not mention it. Quick 
 if they have merged pull requests in repositories of others, and name those repositories in the
 summary. Their organizations count as other owners: ask which to list in `exclude`.
 
+### Header style, typed lines and footer
+
+`header_style`, `typing` and `footer` are off by default (see `reference/configuration.md`). Offer
+them in the custom setup, or when the person asks for a banner, a wave, a typing effect, more color or
+motion; in the quick setup leave them off and do not list them.
+
+| `header_style` | Propose it when |
+|---|---|
+| `default` | They like it sober, or the header already has a lot in it (a JPEG, a long `fetch`) |
+| `wave` | They want something friendly and colorful; the safest first proposal |
+| `slice` | They want something sharp and dynamic; goes well with a cutout portrait |
+| `rounded` | They want it neat, like a card; the one that adds the least height |
+
+- **`typing`**: 2 to 4 lines of up to 40 characters, in the language of the README. Take them from
+  what step 2 shows or what the person told you: what they build, what they are learning according to
+  them, what people can ask them about. **Never invent** interests, jobs, achievements or mottos, and
+  do not repeat the role or the bio. With nothing to say, leave it out. Put the most important line
+  first: it is the only one people with reduced motion see. Show the lines and wait for their OK.
+- **`footer`**: `true` (the name) unless they give you a text. Do not write a farewell for them.
+- Show the preview in light and dark before they choose, with their own accent.
+
 ### Custom setup: rounds 2 and 3
 
 Ask these when they chose custom, or switched to it from the quick preview.
@@ -223,9 +244,11 @@ Ask these when they chose custom, or switched to it from the quick preview.
    numbers. Offer one alternative set.
 3. **Existing README content** (only if step 2 found something worth keeping, such as a widget or a
    game): keep it at the bottom (`extra_sections`) / drop it.
-4. **Notable contributions** (only with contributions elsewhere): add the card, naming the
+4. **Header style** (`header_style`, `typing`, `footer`; see above): "Keep it plain (Recommended)" /
+   a band, typed lines, a footer.
+5. **Notable contributions** (only with contributions elsewhere): add the card, naming the
    repositories it would show / leave it out.
-5. **"Made with" badge**: a small badge at the bottom right, drawn in the profile's own theme,
+6. **"Made with" badge**: a small badge at the bottom right, drawn in the profile's own theme,
    links to this generator. "Keep it (Recommended)" / "Remove it" (`"made_with": false`). Never add
    it as a `credits` line: the generator draws it.
 

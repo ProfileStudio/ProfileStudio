@@ -22,6 +22,7 @@ from .styles import custom_accent, is_own_accent, load_overrides, palette_report
 from .langs import lang_segments
 from .github import fetch_data, get_token
 from .badge import build_badge
+from .banner import banner_report
 from .registry import CARDS, option_defaults
 from .validate import load_profile
 from .cards.links import remove_stale_links
@@ -82,7 +83,10 @@ def main():
         print("  README.md")
     build_preview(cfg)
     print("  preview.html")
-    report = check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})
+    contrast_warnings = palette_report()
+    if cfg["header_style"] != "default" or cfg["footer"]:
+        contrast_warnings += banner_report()
+    report = check_quality(ctx.root, current_readme(cfg), contrast_warnings, {f"assets/{name}" for name in files})
     print(printable("\n".join(report), sys.stdout))
 
 

@@ -221,7 +221,7 @@ nothing was found. Its warnings never stop the run or change the exit code.
 
 | Check | Warns when |
 |---|---|
-| contrast | text, muted text or the accent is hard to read on the background |
+| contrast | text, muted text or the accent is hard to read on the background, or text on the band of `header_style` and `footer` at any point of its gradient |
 | alt text | an image of the README has no `alt`, one over 500 characters, or `alt=""` on a card or on the only content of a link. Elsewhere `alt=""` marks a decorative image and is accepted |
 | size | an image is over 1 MiB, or all of them over 3 MiB (bytes on disk; the message names the file) |
 | motion | something keeps moving with "reduce motion" on: CSS animation without a `prefers-reduced-motion` rule, SMIL (`<animate>` and family), or an animated GIF, APNG or WebP |
@@ -245,6 +245,47 @@ Use one of these; with none, the text spans the whole card.
 | `fetch` | `[key, value][]` | neofetch-style panel, e.g. `[["os", "Arch Linux"], ["editor", "Neovim"]]`. Used when there is no `portrait`. |
 
 The animation stops for viewers who enabled "reduce motion" in their OS.
+
+## Header style, typed lines and footer
+
+All three are off by default and work together or on their own.
+
+```json
+"header_style": "wave",
+"typing": ["I build tools for the command line", "Learning Go"],
+"footer": true
+```
+
+| Key | Type | Notes |
+|---|---|---|
+| `header_style` | string | `default` draws no band. `wave`, `slice` (a diagonal cut) and `rounded` (an inset panel) put a band with a gradient behind the name and the role. |
+| `typing` | string[] | Up to 5 lines of up to 40 characters, typed and erased one at a time under the role. A single line is typed once and stays. |
+| `footer` | `true` or text | A closing banner, `assets/footer.svg`, after `extra_sections` and before the credits. `true` shows the name, a text shows that text; both add `github.com/<login>`. |
+
+**Band.** Each theme draws the shape its own way: curves in `editor`, `ide`, `notebook`, `browser`,
+`win11` and `macos`; columns of a console in `terminal`, `vim`, `sql` and `git`; the gradient of the
+title bar in `classic`; big pixels in three greens in `handheld`; reverse video in `crt`. In `classic`
+and `handheld` the corners of `rounded` are square or cut by pixels, since those systems had no curves.
+
+- The gradient comes from `accent`, darkened when the text could not be read on it (your exact color
+  is still in the layers behind). On a light window, a bright accent keeps its color and the text
+  turns dark. `theme_overrides` and `color_scheme` apply; `classic` and `handheld` ignore `accent`.
+- A portrait stands in front of the band. With `fetch`, the band ends where the panel starts.
+- Long names and roles get a smaller font on a band, so that they end inside it.
+- To change its colors, use `theme_overrides.css` with `.bn1` and `.bn2` (`stop-color`) and
+  `.bnr text` (`fill`). The [quality report](#quality-report) measures the text on the whole gradient.
+
+**Typed lines.** Write plain text; emoji work. The font shrinks to fit beside a portrait; if a line
+still does not fit, the run stops and says how many characters do. With "reduce motion", or where
+animations do not run, the first line is shown complete and still: put the most important one first.
+The `alt` of the header adds the lines after the bio while the text stays under 450 characters.
+
+**Footer.** It follows `header_style`; with `default` it is a straight band. Turn it off and its image
+is deleted (only one drawn by the generator).
+
+Ideas from [capsule-render](https://github.com/kyechan99/capsule-render) and
+[readme-typing-svg](https://github.com/DenverCoder1/readme-typing-svg), both MIT; the shapes and the
+animation are original.
 
 ## Featured work
 

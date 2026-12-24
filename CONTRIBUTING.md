@@ -24,6 +24,7 @@ it). Never edit it by hand.
 | `github.py` | Token, API calls, and `fetch_data()` with `DATA`, which describes what it returns |
 | `schema.py`, `validate.py`, `hints.py` | The JSON Schema of `profile.json`, the check of the file against it, and "Did you mean" |
 | `drawing.py`, `window.py`, `langs.py` | Shared drawing: text, chips, bars; window and headings of each theme; language colors |
+| `banner.py`, `typed.py` | The band of `header_style` and the footer: colors, shapes, contrast; the typed line |
 | `themes.py`, `styles.py` | CSS and accents of the themes; custom colors |
 | `state.py` | `ctx`, the values of the current run: `ctx.theme`, `ctx.text`, `ctx.login`... |
 | `main.py`, `readme.py`, `badge.py`, `card.py` | The run, `README.md` and `preview.html`, the badge, the `Card` type |
@@ -110,6 +111,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_snapshots.py` | Cards, `README.md` and `preview.html` match `tests/snapshots/`, byte for byte except line endings; light and dark CSS; stable output |
 | `tests/test_layout.py` | Estimated text widths stay inside cards, tiles and chips, and texts do not collide |
 | `tests/test_config.py` | Invalid `profile.json` values stop with a clear message |
+| `tests/test_header_styles.py` | Header bands, typed lines and footer: contrast along the gradient, geometry in every theme, the animation read back from its CSS |
 | `tests/test_schema.py` | The published schema and the validator agree; every error in one run; suggestions |
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |
 | `tests/test_bundle.py` | `generate.py` matches `profilestudio/` and works alone; what the build rejects; card metadata |

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="62" viewBox="0 0 840 62" role="img" aria-label="Nova Testfield · github.com/fixture-small-user"><title>Nova Testfield · github.com/fixture-small-user</title><style>
+.f,.m{font-family:"VT323","IBM Plex Mono",ui-monospace,"Lucida Console","Courier New",Consolas,monospace}
+.frame{fill:#0b0a07;stroke:#2b2618}.bar{fill:#0b0a07}
+.tile{fill:#ffb000;fill-opacity:.05;stroke:#ffb000;stroke-opacity:.35}.chip{fill:#ffb000;fill-opacity:.06;stroke:#ffb000;stroke-opacity:.45}
+.pill{fill:none;stroke:#ffb000}
+.track{fill:#ffb000;fill-opacity:.15}.trk{stroke:#ffb000;stroke-opacity:.15}
+.t1{fill:#ffb000}.t2{fill:#ffb000;fill-opacity:.62}.ac{fill:#ffb000}.mt{fill:#0b0a07}
+.c-blue,.c-cyan,.c-purple,.c-green{fill:#ffb000}
+.sep{stroke:#ffb000;stroke-opacity:.3}.d-prod{fill:#ffb000}.d-proto{fill:#ffb000;fill-opacity:.45}
+.k1,.k2,.k3{fill:#ffb000}
+.h0{fill:#ffb000;fill-opacity:.08}.h1,.h2,.h3,.h4{fill:#ffb000}.h1{fill-opacity:.3}.h2{fill-opacity:.52}.h3{fill-opacity:.76}
+.bn1{stop-color:#ffb000}.bn2{stop-color:#c28602}.bnr text,.bnr tspan,.bnr rect{fill:#0b0a07;fill-opacity:1}.bnr .insp,.bnr .bo{fill:none;stroke:#0b0a07}</style><defs><clipPath id="fc"><rect x="6" y="6" width="828" height="50" rx="18"/></clipPath><linearGradient id="bn"><stop offset="0" class="bn1"/><stop offset="1" class="bn2"/></linearGradient><filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" fill-opacity=".35"/></pattern><radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs><g filter="url(#glow)"><metadata>profilestudio:footer</metadata><rect x="6.5" y="6.5" width="827" height="49" rx="18" class="frame" stroke-width="1"/><g clip-path="url(#fc)"><path d="M7 55H833V6L7 6z" fill="url(#bn)"/></g><g class="bnr"><text x="46" y="36" font-size="15" class="m t1" font-weight="700" >Nova Testfield</text><text x="794" y="36" font-size="13" class="m t1" text-anchor="end" >github.com/fixture-small-user</text></g></g><g clip-path="url(#fc)" pointer-events="none"><rect x="6" y="6" width="828" height="50" fill="url(#scan)"/><rect x="6" y="6" width="828" height="50" fill="url(#vig)"/></g></svg>

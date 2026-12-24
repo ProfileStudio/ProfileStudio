@@ -17,7 +17,7 @@ def readme_text(cfg):
     """README.md built from profile.json, so texts live in one place."""
     out, section = [], ""
     for card in CARDS:
-        lines = card.readme(cfg)
+        lines = [] if card.closing else card.readme(cfg)
         if not lines:  # a card may have nothing to show: no heading for it either
             continue
         if card.section != section:
@@ -26,6 +26,9 @@ def readme_text(cfg):
         out += [*lines, ""]
     for extra in cfg["extra_sections"]:  # content kept from the previous README
         out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
+    for card in CARDS:
+        lines = card.readme(cfg) if card.closing else []
+        out += [*lines, ""] if lines else []
     badge = cfg["made_with"]
     for credit in cfg["credits"]:  # attribution for third-party art, always visible
         if badge and ("github-profile-readme-generator" in credit or "ProfileStudio/ProfileStudio" in credit):

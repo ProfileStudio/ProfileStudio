@@ -7,6 +7,7 @@ from .cards.notable import NOTABLE_CARD
 from .cards.languages import LANGUAGES_CARD
 from .cards.toolkit import TOOLKIT_CARD
 from .cards.activity import ACTIVITY_CARD
+from .cards.footer import FOOTER_CARD
 from .clock import parse_zone
 from .hints import suggestion
 from .strings import STRINGS
@@ -22,6 +23,7 @@ CARDS = (
     LANGUAGES_CARD,
     TOOLKIT_CARD,
     ACTIVITY_CARD,
+    FOOTER_CARD,
 )
 
 COLOR_PATTERN = rf"^\s*(?:{COLOR.pattern})\s*$"
