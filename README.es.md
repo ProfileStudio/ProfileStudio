@@ -100,7 +100,11 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
 
 Luego basta con decir **"configura mi perfil de GitHub"**. El agente:
 
-1. Revisa `gh`, Python y git, y lee tus datos públicos de GitHub.
+1. Revisa `gh`, Python y git, y lee tus datos públicos de GitHub. Si ya tienes un README de perfil
+   escrito a mano, lo importa: los enlaces y las tecnologías pasan a las tarjetas y el resto se
+   conserva tal como estaba, así no se pierde nada
+   ([idea](https://github.com/maurodesouza/profile-readme-generator) de profile-readme-generator, de
+   maurodesouza, MIT).
 2. Pregunta el tema (13, con variantes por distro de Linux) y el modo de configuración, como un instalador:
    - **Rápida**: una sola pregunta más (¿tienes una imagen o GIF para la cabecera?). El agente elige
      tus proyectos, estadísticas y textos a partir de tus datos de GitHub y te muestra una vista previa.
@@ -277,6 +281,7 @@ plugin/skills/github-profile/
 ├── scripts/generate.py                  generador (solo biblioteca estándar), creado desde profilestudio/
 ├── scripts/frames.py                    GIF → hoja de sprites animada (Pillow)
 ├── scripts/cutout.py                    quita un fondo oscuro (Pillow + numpy)
+├── scripts/import_readme.py             propone claves de profile.json a partir de un README escrito a mano
 ├── templates/                           profile.example.json, workflows, .gitignore
 └── reference/                           configuración, lecciones, capturas de estilos
 action.yml, action/                      la GitHub Action de actualización

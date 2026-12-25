@@ -17,6 +17,7 @@ Everything you need to build, customize and maintain your GitHub profile. A Clau
 | `plugin/skills/github-profile/scripts/generate.py` | The bundle that users run. **Generated: never edit it**; edit `profilestudio/` and rebuild |
 | `plugin/skills/github-profile/scripts/backup.py` | `backup/*` branches: create, list, restore |
 | `plugin/skills/github-profile/scripts/cutout.py` | Optional background removal (Pillow) |
+| `plugin/skills/github-profile/scripts/import_readme.py` | Proposes `profile.json` keys from a hand-written README; one file, standard library, no network |
 | `plugin/skills/github-profile/reference/` | `configuration.md` (every `profile.json` key), `lessons.md`, theme screenshots |
 | `openspec/` | Specs and planned changes (OpenSpec 2.x); one change = one GitHub issue |
 | `tools/openspec_issues.py` | Creates labels, milestones and issues from `openspec/changes/` |

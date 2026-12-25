@@ -4243,7 +4243,7 @@ GENERAL_OPTIONS = {  # written like Card.options
     "extra_sections": {
         "type": "array", "default": [], "description": "Sections added to README.md after the cards.",
         "items": {"type": "object", "required": ["heading", "html"],
-                  "properties": {"heading": {"type": "string", "description": "Title of the section."},
+                  "properties": {"heading": {"type": "string", "description": 'Title of the section; "" for none.'},
                                  "html": {"type": "string", "description": "Its content, written as it is."}}},
     },
     "credits": {"type": "array", "items": {"type": "string"}, "default": [],
@@ -4454,7 +4454,9 @@ def readme_text(cfg):
             out += [f"## {ctx.text[section]}", ""]
         out += [*lines, ""]
     for extra in cfg["extra_sections"]:  # content kept from the previous README
-        out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
+        if extra["heading"]:  # "" for text that had none, such as an imported introduction
+            out += [f"## {extra['heading']}", ""]
+        out += [extra["html"].strip(), ""]
     for card in CARDS:
         lines = card.readme(cfg) if card.closing else []
         out += [*lines, ""] if lines else []
@@ -4494,6 +4496,18 @@ a{color:inherit}
 """
 
 
+# a fence, a tag (left as it is, backticks in its attributes included) or a code span
+PREVIEW_CODE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n(.*?)(?:^ {0,3}\1[`~]*[ \t]*$|\Z)"
+                          r"|<[A-Za-z/!][^<>\n]*>|`([^`\n]*)`", re.M | re.S)
+
+
+def shown_code(match):
+    """Code of the README as GitHub shows it: as text, never as tags of the preview."""
+    if match.group(1):
+        return "<pre>" + esc(match.group(2)).replace("\n", "&#10;") + "</pre>"
+    return match.group(0) if match.group(3) is None else f"<code>{esc(match.group(3))}</code>"
+
+
 def build_preview(cfg):
     """Local page imitating GitHub's README column. Images are inlined: file:// cannot resolve them."""
     def inline(m):
@@ -4504,7 +4518,7 @@ def build_preview(cfg):
 
     readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, current_readme(cfg))
     out = []
-    for line in readme.splitlines():
+    for line in PREVIEW_CODE.sub(shown_code, readme).splitlines():
         m = re.match(r"##\s+(.*)", line)
         # a blank line separates paragraphs on GitHub; mimic it so inline tags don't merge
         out.append(f"<h2>{m.group(1)}</h2>" if m else line if line.strip() else '<div style="height:10px"></div>')

@@ -2,13 +2,13 @@
 
 ## 1. Import
 
-- [ ] 1.1 Detectors for intro lines, links, technology lists and third-party widgets
-- [ ] 1.2 Map to `profile.json`; leftovers to `extra_sections`
+- [x] 1.1 Detectors for intro lines, links, technology lists and third-party widgets
+- [x] 1.2 Map to `profile.json`; leftovers to `extra_sections`
 
 ## 2. Verify
 
-- [ ] 2.1 Tests with five real-world README shapes
+- [x] 2.1 Tests with five real-world README shapes (invented texts)
 
 ## 3. Docs
 
-- [ ] 3.1 Update SKILL.md and README.md
+- [x] 3.1 Update SKILL.md and README.md

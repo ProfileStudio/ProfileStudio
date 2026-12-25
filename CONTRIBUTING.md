@@ -116,6 +116,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_schema.py` | The published schema and the validator agree; every error in one run; suggestions |
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |
 | `tests/test_bundle.py` | `generate.py` matches `profilestudio/` and works alone; what the build rejects; card metadata |
+| `tests/test_import_readme.py` | What `scripts/import_readme.py` takes from invented READMEs, what it keeps, and untrusted input |
 | `tests/test_refresh.py` | What the GitHub Action commits and pushes, against temporary git repositories |
 
 An **expected failure** is a known bug of the generator, explained in the test's docstring. When you

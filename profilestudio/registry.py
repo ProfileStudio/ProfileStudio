@@ -91,7 +91,7 @@ GENERAL_OPTIONS = {  # written like Card.options
     "extra_sections": {
         "type": "array", "default": [], "description": "Sections added to README.md after the cards.",
         "items": {"type": "object", "required": ["heading", "html"],
-                  "properties": {"heading": {"type": "string", "description": "Title of the section."},
+                  "properties": {"heading": {"type": "string", "description": 'Title of the section; "" for none.'},
                                  "html": {"type": "string", "description": "Its content, written as it is."}}},
     },
     "credits": {"type": "array", "items": {"type": "string"}, "default": [],
