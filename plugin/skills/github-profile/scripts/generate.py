@@ -3187,6 +3187,10 @@ DONUT_RADIUS = 82  # outer radius
 DONUT_WIDTHS = {"editor": 24, "vim": 22, "sql": 22, "notebook": 24, "win11": 30, "macos": 34, "browser": 30}
 DONUT_BLOCKS = {"terminal": 48, "git": 48, "classic": 36}  # block ring, like their segmented bars
 DONUT_PIXEL = 8  # side of a cell of the pixel ring (handheld, crt)
+DONUT_PIXEL_LEAST = 16  # degrees of the smallest slice there, so that some pixels survive the blank lines
+# handheld has four greens, one of them the background: the slices take turns with the darkest and a
+# light one, and the third is for a last slice that would meet the first in the same tone.
+HANDHELD_SHADES = (HANDHELD[0], "#5f7f12", HANDHELD[1])
 # crt has one color: neighbors differ in brightness too.
 CRT_SHADES = (1, 0.45, 0.75, 0.3, 0.9, 0.55, 0.65)
 SQUARE_SWATCH = ("terminal", "classic", "git", "handheld", "crt", "sql")
@@ -3206,21 +3210,30 @@ def lang_name(name):
     return ctx.text["lang_other"] if name is None else LANG_LABELS.get(name, name)
 
 
-def lang_paint(name, index):
-    """The fill of the slice and the swatch of one language."""
-    shade = ""
-    if ctx.theme == "crt" and name not in ctx.overrides.get("languages", {}):
+def handheld_shade(index, count):
+    """The tone of one of count slices: never that of its neighbors, around the ring included."""
+    if count % 2 and count > 1 and index == count - 1:
+        return HANDHELD_SHADES[2]
+    return HANDHELD_SHADES[index % 2]
+
+
+def lang_paint(name, index, count=0):
+    """The fill of the slice and the swatch of one language. count: the slices of the donut, 0 elsewhere."""
+    shade, own = "", name in ctx.overrides.get("languages", {})
+    if ctx.theme == "handheld" and count and not own:
+        return f'fill="{handheld_shade(index, count)}"'
+    if ctx.theme == "crt" and not own:
         shade = f' fill-opacity="{CRT_SHADES[index % len(CRT_SHADES)]}"'
     if name is None:  # the muted color of the theme
         return 'class="t2"' + shade
     return f'fill="{lang_color(name)}"{shade}'
 
 
-def swatch(x, y, name, index):
+def swatch(x, y, name, index, count=0):
     """The mark of a language, centered on x, y."""
     if ctx.theme in SQUARE_SWATCH:
-        return f'<rect x="{x - 5}" y="{y - 5}" width="10" height="10" {lang_paint(name, index)}/>'
-    return f'<circle cx="{x}" cy="{y}" r="5" {lang_paint(name, index)}/>'
+        return f'<rect x="{x - 5}" y="{y - 5}" width="10" height="10" {lang_paint(name, index, count)}/>'
+    return f'<circle cx="{x}" cy="{y}" r="5" {lang_paint(name, index, count)}/>'
 
 
 def portions(shares, units, least):
@@ -3262,24 +3275,27 @@ def whole_ring(cx, cy, inner, outer, paint):
 
 
 def pixel_ring(cx, cy, slices):
-    """Square pixels around the ring. A blank one separates two languages."""
+    """Square pixels around the ring. Between two languages, a blank line from the inner edge to the outer."""
     step, outer, inner = DONUT_PIXEL, DONUT_RADIUS, DONUT_RADIUS - 28
     reach = outer // step + 1
-    cells = []
+    sweeps = portions([share for _, share in slices], 360, DONUT_PIXEL_LEAST)
+    starts = [sum(sweeps[:i]) for i in range(len(sweeps))]
+    lines = [(math.sin(math.radians(a)), -math.cos(math.radians(a))) for a in starts] if len(slices) > 1 else []
+    cells = [[] for _ in slices]
     for col in range(-reach, reach):
         for row in range(-reach, reach):
             dx, dy = (col + 0.5) * step, (row + 0.5) * step
-            if inner <= math.hypot(dx, dy) <= outer:
-                cells.append((math.atan2(dx, -dy) % (2 * math.pi), math.hypot(dx, dy), col, row))
-    cells.sort()
-    alone = len(slices) == 1
-    body, first = "", 0
-    for i, ((name, _), count) in enumerate(zip(slices, whole_portions([f for _, f in slices], len(cells), 3))):
-        for _, _, col, row in cells[first + (0 if alone else 1):first + count]:
-            body += (f'<rect x="{cx + col * step:.0f}" y="{cy + row * step:.0f}" width="{step - 1}" '
-                     f'height="{step - 1}" {lang_paint(name, i)}/>')
-        first += count
-    return body
+            if not inner <= math.hypot(dx, dy) <= outer:
+                continue
+            # within half a pixel of a boundary, and on its side of the center
+            if any(dx * x + dy * y > 0 and abs(dx * y - dy * x) <= step / 2 + 1e-6 for x, y in lines):
+                continue
+            angle = math.degrees(math.atan2(dx, -dy)) % 360
+            cells[sum(start <= angle for start in starts) - 1].append((col, row))
+    return "".join(
+        f'<rect x="{cx + col * step:.0f}" y="{cy + row * step:.0f}" width="{step - 1}" '
+        f'height="{step - 1}" {lang_paint(name, i, len(slices))}/>'
+        for i, (name, _) in enumerate(slices) for col, row in cells[i])
 
 
 def ring(cx, cy, slices):
@@ -3296,13 +3312,13 @@ def ring(cx, cy, slices):
         for i, ((name, _), count) in enumerate(zip(slices, whole_portions(shares, blocks, 1))):
             for n in range(count):
                 gap = 1.6 + (3 if n == 0 and not alone else 0)  # wider between two languages
-                body += sector(cx, cy, inner, outer, angle + gap, step - gap, lang_paint(name, i))
+                body += sector(cx, cy, inner, outer, angle + gap, step - gap, lang_paint(name, i, len(slices)))
                 angle += step
         return body
     if alone:
-        return whole_ring(cx, cy, inner, outer, lang_paint(slices[0][0], 0))
+        return whole_ring(cx, cy, inner, outer, lang_paint(slices[0][0], 0, 1))
     for i, ((name, _), sweep) in enumerate(zip(slices, portions(shares, 360, 5))):
-        body += sector(cx, cy, inner, outer, angle + 0.75, sweep - 1.5, lang_paint(name, i))
+        body += sector(cx, cy, inner, outer, angle + 0.75, sweep - 1.5, lang_paint(name, i, len(slices)))
         angle += sweep
     return body
 
@@ -3349,7 +3365,7 @@ def donut_layout(top, items, height):
     first = cy - (len(items) - 1) * 13 + 5
     for i, (name, frac) in enumerate(items):
         y = first + i * 26
-        body += swatch(x + 6, y - 4, name, i)
+        body += swatch(x + 6, y - 4, name, i, len(items))
         body += t(x + 22, y, fit(lang_name(name), 13.5, right - x - 92, mono=mono()), 13.5, "t1", "700", mono=mono())
         body += t(right, y, share_text(frac), 13.5, "t1", "700", anchor="end", mono=mono())
     return body

@@ -3,6 +3,7 @@
 The cards are drawn by calling the builder of an already generated run with other languages: one full
 run per theme is enough for every case.
 """
+import itertools
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -134,6 +135,53 @@ class DrawingTest(unittest.TestCase):
         svg = draw("donut", {"Python": 3, "Go": 1}, "crt")
         self.assertIn('fill-opacity="1"', svg)
         self.assertIn('fill-opacity="0.45"', svg)
+
+    def test_neighbors_never_share_a_tone(self):
+        names = list(NINE)
+        for theme, attribute in (("handheld", "fill"), ("crt", "fill-opacity")):
+            for count in (2, 3, 7):
+                with self.subTest(theme=theme, count=count):
+                    # 7 slices: six languages and the rest
+                    used = names[:count if count < 7 else 9]
+                    root = ET.fromstring(draw("donut", {name: 20 - i for i, name in enumerate(used)}, theme))
+                    rects = list(root.iter(f"{SVG}rect"))
+                    tones = [el.get(attribute) for el in rects if el.get("width") == "10" and el.get(attribute)]
+                    ring = [el.get(attribute) for el in rects if el.get("width") == "7"]
+                    self.assertEqual(len(tones), count)
+                    for i in range(count):
+                        self.assertNotEqual(tones[i], tones[(i + 1) % count])
+                    self.assertEqual([tone for tone, _ in itertools.groupby(ring)], tones)  # as in the legend
+
+    def test_the_colors_of_the_user_win_in_the_handheld_donut(self):
+        data = support.load_fixture("small")
+        data["config"].update(theme="handheld", languages_layout="donut",
+                              theme_overrides={"languages": {"Python": "#aa0000"}})
+        self.assertIn('width="7" height="7" fill="#aa0000"', support.run_generator(data).svg("languages.svg"))
+
+    def test_the_blank_lines_cross_the_whole_pixel_ring(self):
+        cases = [[0.5, 0.5], [0.999, 0.001], [0.3, 0.29, 0.41], [0.994] + [0.001] * 6,
+                 [0.3, 0.29, 0.15, 0.12, 0.08, 0.055, 0.005], [1 / 7] * 7]
+        for shares in cases:
+            with self.subTest(shares=shares):
+                module = generator("crt")
+                # the share of each slice is told apart by a name of its own
+                slices_ = [(f"L{i}", share) for i, share in enumerate(shares)]
+                svg = module.pixel_ring(0, 0, slices_)
+                owner, order = {}, []
+                for x, y, paint in re.findall(r'<rect x="(-?\d+)" y="(-?\d+)" width="7" height="7" (.*?)/>', svg):
+                    owner[int(x), int(y)] = paint
+                    order.append(paint)
+                groups = [(paint, len(list(found))) for paint, found in itertools.groupby(order)]
+                self.assertEqual(len(groups), len(shares))  # each slice has its own brightness
+                self.assertGreaterEqual(min(n for _, n in groups), 3)
+                for (x, y), paint in owner.items():
+                    for near in ((x + 8, y), (x, y + 8)):
+                        self.assertEqual(owner.get(near, paint), paint, "two languages touch")
+
+    def test_one_language_has_no_blank_line(self):
+        for theme in ("handheld", "crt"):
+            with self.subTest(theme=theme):
+                self.assertEqual(draw("donut", {"Python": 1}, theme).count('width="7" height="7"'), 184)
 
     def test_no_languages_is_said_in_words(self):
         for layout in NEW_LAYOUTS:
