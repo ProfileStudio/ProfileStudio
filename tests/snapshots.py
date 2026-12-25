@@ -99,6 +99,8 @@ def _scenarios():
     variant("notable", changes={"notable_contributions": True})
     variant("notable-es-classic", "classic", changes={
         "notable_contributions": {"max": 2, "exclude": ["Sample-Labs"]}, "lang": "es"})
+    variant("habits", changes={"coding_habits": True, "timezone": "-03:00"})
+    variant("habits-es-classic", "classic", changes={"coding_habits": True, "timezone": "-03:00", "lang": "es"})
     typing = ["I build things for the command line", "Learning Go, one bug at a time", 'Ask me about <SQL> & "tea" 🍵']
     variant("banner-wave", changes={"header_style": "wave", "typing": typing, "footer": True})
     variant("banner-slice-classic-es", "classic", changes={

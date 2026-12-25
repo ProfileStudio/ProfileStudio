@@ -65,8 +65,11 @@ def commit_count(repo):
 
 
 # ── data that only some profiles use: asked only when a tile or the level needs it ──
-def profile_query(wanted):
-    """The query of the profile. Some tiles add fields to it, at no extra request."""
+def profile_query(wanted, habits=False):
+    """The query of the profile. Some tiles add fields to it, at no extra request.
+
+    habits: also ask the user id, which the commit history is filtered by.
+    """
     fields = ""
     if "reviews" in wanted:
         fields += " totalPullRequestReviewContributions"
@@ -75,7 +78,8 @@ def profile_query(wanted):
     if "contributed_to" in wanted:
         for kind in REPOSITORY_KINDS:
             fields += f" {kind}(maxRepositories:100){{repository{{nameWithOwner isPrivate owner{{login}}}}}}"
-    return f"""query($login:String!){{user(login:$login){{followers{{totalCount}}
+    identity = "id " if habits else ""
+    return f"""query($login:String!){{user(login:$login){{{identity}followers{{totalCount}}
             contributionsCollection{{totalPullRequestContributions contributionYears{fields}
               contributionCalendar{{totalContributions weeks{{contributionDays{{date contributionCount}}}}}}}}}}}}"""
 
@@ -179,6 +183,72 @@ def external_repositories(login, merged, committed):
     return sorted(found.values(), key=lambda r: (-r["stars"], -r["prs"], r["name"].lower()))
 
 
+# ── commit history, for the coding habits card: the only data that costs extra queries when it is on ──
+HABIT_DAYS = 365  # the period
+HABIT_REPOSITORIES = 30  # the most recently pushed ones
+HABIT_BATCH = 10  # repositories per query
+HABIT_QUERIES = 6  # in all: 3 for the first page of every repository, the rest for older pages
+HABIT_COMMITS = 100  # per page, the most GitHub gives
+
+
+def habit_repositories(owned, since):
+    """Names of the public repositories with commits to read: pushed since then, most recent first."""
+    found = sorted((r for r in owned if not r.get("private") and (r.get("pushed_at") or "") >= since),
+                   key=lambda r: r["full_name"].lower())
+    return [r["full_name"] for r in sorted(found, key=lambda r: r["pushed_at"], reverse=True)][:HABIT_REPOSITORIES]
+
+
+def history_query(pages):
+    """One query for the default branch history of several repositories of $owner.
+
+    pages: [(owner/name, cursor of the page, or None for the first)].
+    """
+    fields = " ".join(
+        f"r{i}:repository(owner:$owner,name:{json.dumps(name.split('/', 1)[1])}){{defaultBranchRef{{target{{"
+        f"... on Commit{{history(first:{HABIT_COMMITS},after:{json.dumps(after)},since:$since,author:{{id:$author}})"
+        "{pageInfo{hasNextPage endCursor} nodes{oid authoredDate parents{totalCount}}}}}}}"
+        for i, (name, after) in enumerate(pages))
+    return f"query CodingHabits($owner:String!,$author:ID!,$since:GitTimestamp!){{{fields}}}"
+
+
+def parse_time(iso):
+    """An ISO 8601 instant of the API. Python 3.9 does not read the final "Z"."""
+    return dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
+def fetch_commits(login, author, owned):
+    """[{"date", "repo"}] of the user's commits of the period, without merges; a commit counts once.
+
+    "date" is when it was authored, as GitHub returns it (UTC). The period is in the user's time zone.
+    """
+    first = ctx.today - dt.timedelta(days=HABIT_DAYS - 1)
+    start = dt.datetime.combine(first, dt.time(), ctx.zone).astimezone(dt.timezone.utc)
+    since = start.strftime("%Y-%m-%dT%H:%M:%SZ")
+    pages = [(name, None) for name in habit_repositories(owned, since)]  # a queue: older pages go to its end
+    commits, seen = [], set()
+    for _ in range(HABIT_QUERIES):
+        if not pages:
+            break
+        group, pages = pages[:HABIT_BATCH], pages[HABIT_BATCH:]
+        found = graphql(history_query(group), {"owner": login, "author": author, "since": since})
+        for i, (name, _) in enumerate(group):
+            branch = (found.get(f"r{i}") or {}).get("defaultBranchRef") or {}  # None in an empty repository
+            history = (branch.get("target") or {}).get("history") or {}
+            page = history.get("pageInfo") or {}
+            if page.get("hasNextPage"):
+                pages.append((name, page["endCursor"]))
+            for node in history.get("nodes") or ():
+                if not node or node["oid"] in seen or node["parents"]["totalCount"] > 1:
+                    continue
+                if first <= parse_time(node["authoredDate"]).astimezone(ctx.zone).date() <= ctx.today:
+                    seen.add(node["oid"])
+                    commits.append({"date": node["authoredDate"], "repo": name})
+    if pages:
+        print(f"  note: coding habits reads at most {HABIT_QUERIES} queries of commits; older ones of "
+              f"{len(pages)} repositories are left out")
+    return commits
+
+
 # What fetch_data() returns, for the `data` of each card.
 DATA = {
     "metrics": {
@@ -190,6 +260,14 @@ DATA = {
         "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GraphQL search",
                 "GET /users/{login}/repos"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
+    "habits": {
+        "description": "The user's commits of the last 365 days in the default branch of their 30 most "
+                       "recently pushed public repositories (no forks, no merges, at most 6 queries): "
+                       "authored date and repository, plus the languages of those repositories. "
+                       "Empty unless coding_habits is on.",
+        "api": ["GraphQL repository.defaultBranchRef.target.history", "GET /repos/{repo}/languages"],
+        "access": "Any token. Only public repositories.",
     },
     "external": {
         "description": "Public repositories of other owners with merged pull requests (all time, the newest "
@@ -227,7 +305,8 @@ def fetch_data(cfg):
     login = cfg["login"]
     wanted = set(cfg.get("tiles") or ())
     level = bool(cfg.get("level"))
-    user = graphql(profile_query(wanted), {"login": login})["user"]
+    habits = bool(cfg.get("coding_habits"))
+    user = graphql(profile_query(wanted, habits), {"login": login})["user"]
     contrib = user["contributionsCollection"]
     calendar = contrib["contributionCalendar"]
     # in a zone behind UTC, the calendar already holds days after today
@@ -240,9 +319,10 @@ def fetch_data(cfg):
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
 
-    languages = {}
+    languages, by_repo = {}, {}
     for repo in sorted(repos):
         langs, _ = rest(f"/repos/{repo}/languages")
+        by_repo[repo] = langs
         for k, v in langs.items():
             languages[k] = languages.get(k, 0) + v
 
@@ -287,5 +367,8 @@ def fetch_data(cfg):
             "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
             "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
         })
+    commits = fetch_commits(login, user["id"], owned) if habits else []
+    habit_data = {"commits": commits, "languages": {c["repo"]: by_repo[c["repo"]] for c in commits}}
+
     return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects,
-            "external": external}
+            "external": external, "habits": habit_data}

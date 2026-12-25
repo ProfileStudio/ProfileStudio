@@ -1,7 +1,7 @@
 """The quality report that closes a run: contrast, alt text, image size and motion. Warnings only.
 
 The checks take data and return messages; read_images() is the only part that reads files.
-See openspec/changes/add-accessibility-checks/design.md for the limits.
+See openspec/changes/archive/2026-12-24-add-accessibility-checks/design.md for the limits.
 """
 import base64
 import re

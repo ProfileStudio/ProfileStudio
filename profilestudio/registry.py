@@ -7,6 +7,7 @@ from .cards.notable import NOTABLE_CARD
 from .cards.languages import LANGUAGES_CARD
 from .cards.toolkit import TOOLKIT_CARD
 from .cards.activity import ACTIVITY_CARD
+from .cards.habits import HABITS_CARD
 from .cards.footer import FOOTER_CARD
 from .clock import parse_zone
 from .hints import suggestion
@@ -23,6 +24,7 @@ CARDS = (
     LANGUAGES_CARD,
     TOOLKIT_CARD,
     ACTIVITY_CARD,
+    HABITS_CARD,
     FOOTER_CARD,
 )
 

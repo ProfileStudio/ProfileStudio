@@ -127,6 +127,14 @@ STRINGS = {
         "notable_sub": "Public repositories of others, by stars", "notable_cmd": "oss --contributions",
         "notable_pr": "{n} merged PR", "notable_prs": "{n} merged PRs", "notable_commits": "commits",
         "notable_more": "{n} more",
+        "h_habits": "Habits", "hab_title": "Coding habits",
+        "hab_sub": "{n} recent commits in public repos, last 12 months", "hab_cmd": "git log --date=local",
+        "hab_hours": "Commits by hour of day", "hab_days": "Commits by day of week",
+        "hab_langs": "Commits by main language of their repo", "hab_no_code": "No code in those repositories",
+        "hab_zone": "Time zone: {zone}", "hab_peak": "Peak: {x}", "hab_no_peak": "no single peak",
+        "hab_alt": "Coding habits. Busiest hour: {hour}. Busiest day: {day} ({zone})",
+        "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        "weekdays_full": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     },
     "es": {
         "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
@@ -154,6 +162,14 @@ STRINGS = {
         "notable_sub": "Repositorios públicos de otros, por estrellas", "notable_cmd": "oss --contributions",
         "notable_pr": "{n} PR fusionado", "notable_prs": "{n} PR fusionados", "notable_commits": "commits",
         "notable_more": "{n} más",
+        "h_habits": "Hábitos", "hab_title": "Hábitos de programación",
+        "hab_sub": "{n} commits recientes en repos públicos, últimos 12 meses", "hab_cmd": "git log --date=local",
+        "hab_hours": "Commits por hora del día", "hab_days": "Commits por día de la semana",
+        "hab_langs": "Commits según el lenguaje principal del repo", "hab_no_code": "Esos repositorios no tienen código",
+        "hab_zone": "Zona horaria: {zone}", "hab_peak": "Máximo: {x}", "hab_no_peak": "sin un máximo claro",
+        "hab_alt": "Hábitos de programación. Hora con más commits: {hour}. Día con más commits: {day} ({zone})",
+        "weekdays": ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"],
+        "weekdays_full": ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"],
     },
 }
 
@@ -900,8 +916,11 @@ def commit_count(repo):
 
 
 # ── data that only some profiles use: asked only when a tile or the level needs it ──
-def profile_query(wanted):
-    """The query of the profile. Some tiles add fields to it, at no extra request."""
+def profile_query(wanted, habits=False):
+    """The query of the profile. Some tiles add fields to it, at no extra request.
+
+    habits: also ask the user id, which the commit history is filtered by.
+    """
     fields = ""
     if "reviews" in wanted:
         fields += " totalPullRequestReviewContributions"
@@ -910,7 +929,8 @@ def profile_query(wanted):
     if "contributed_to" in wanted:
         for kind in REPOSITORY_KINDS:
             fields += f" {kind}(maxRepositories:100){{repository{{nameWithOwner isPrivate owner{{login}}}}}}"
-    return f"""query($login:String!){{user(login:$login){{followers{{totalCount}}
+    identity = "id " if habits else ""
+    return f"""query($login:String!){{user(login:$login){{{identity}followers{{totalCount}}
             contributionsCollection{{totalPullRequestContributions contributionYears{fields}
               contributionCalendar{{totalContributions weeks{{contributionDays{{date contributionCount}}}}}}}}}}}}"""
 
@@ -1014,6 +1034,72 @@ def external_repositories(login, merged, committed):
     return sorted(found.values(), key=lambda r: (-r["stars"], -r["prs"], r["name"].lower()))
 
 
+# ── commit history, for the coding habits card: the only data that costs extra queries when it is on ──
+HABIT_DAYS = 365  # the period
+HABIT_REPOSITORIES = 30  # the most recently pushed ones
+HABIT_BATCH = 10  # repositories per query
+HABIT_QUERIES = 6  # in all: 3 for the first page of every repository, the rest for older pages
+HABIT_COMMITS = 100  # per page, the most GitHub gives
+
+
+def habit_repositories(owned, since):
+    """Names of the public repositories with commits to read: pushed since then, most recent first."""
+    found = sorted((r for r in owned if not r.get("private") and (r.get("pushed_at") or "") >= since),
+                   key=lambda r: r["full_name"].lower())
+    return [r["full_name"] for r in sorted(found, key=lambda r: r["pushed_at"], reverse=True)][:HABIT_REPOSITORIES]
+
+
+def history_query(pages):
+    """One query for the default branch history of several repositories of $owner.
+
+    pages: [(owner/name, cursor of the page, or None for the first)].
+    """
+    fields = " ".join(
+        f"r{i}:repository(owner:$owner,name:{json.dumps(name.split('/', 1)[1])}){{defaultBranchRef{{target{{"
+        f"... on Commit{{history(first:{HABIT_COMMITS},after:{json.dumps(after)},since:$since,author:{{id:$author}})"
+        "{pageInfo{hasNextPage endCursor} nodes{oid authoredDate parents{totalCount}}}}}}}"
+        for i, (name, after) in enumerate(pages))
+    return f"query CodingHabits($owner:String!,$author:ID!,$since:GitTimestamp!){{{fields}}}"
+
+
+def parse_time(iso):
+    """An ISO 8601 instant of the API. Python 3.9 does not read the final "Z"."""
+    return dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
+def fetch_commits(login, author, owned):
+    """[{"date", "repo"}] of the user's commits of the period, without merges; a commit counts once.
+
+    "date" is when it was authored, as GitHub returns it (UTC). The period is in the user's time zone.
+    """
+    first = ctx.today - dt.timedelta(days=HABIT_DAYS - 1)
+    start = dt.datetime.combine(first, dt.time(), ctx.zone).astimezone(dt.timezone.utc)
+    since = start.strftime("%Y-%m-%dT%H:%M:%SZ")
+    pages = [(name, None) for name in habit_repositories(owned, since)]  # a queue: older pages go to its end
+    commits, seen = [], set()
+    for _ in range(HABIT_QUERIES):
+        if not pages:
+            break
+        group, pages = pages[:HABIT_BATCH], pages[HABIT_BATCH:]
+        found = graphql(history_query(group), {"owner": login, "author": author, "since": since})
+        for i, (name, _) in enumerate(group):
+            branch = (found.get(f"r{i}") or {}).get("defaultBranchRef") or {}  # None in an empty repository
+            history = (branch.get("target") or {}).get("history") or {}
+            page = history.get("pageInfo") or {}
+            if page.get("hasNextPage"):
+                pages.append((name, page["endCursor"]))
+            for node in history.get("nodes") or ():
+                if not node or node["oid"] in seen or node["parents"]["totalCount"] > 1:
+                    continue
+                if first <= parse_time(node["authoredDate"]).astimezone(ctx.zone).date() <= ctx.today:
+                    seen.add(node["oid"])
+                    commits.append({"date": node["authoredDate"], "repo": name})
+    if pages:
+        print(f"  note: coding habits reads at most {HABIT_QUERIES} queries of commits; older ones of "
+              f"{len(pages)} repositories are left out")
+    return commits
+
+
 # What fetch_data() returns, for the `data` of each card.
 DATA = {
     "metrics": {
@@ -1025,6 +1111,14 @@ DATA = {
         "api": ["GraphQL user.contributionsCollection", "GraphQL user.followers", "GraphQL search",
                 "GET /users/{login}/repos"],
         "access": "Any personal token. Private contributions count only if the user shows them on the profile.",
+    },
+    "habits": {
+        "description": "The user's commits of the last 365 days in the default branch of their 30 most "
+                       "recently pushed public repositories (no forks, no merges, at most 6 queries): "
+                       "authored date and repository, plus the languages of those repositories. "
+                       "Empty unless coding_habits is on.",
+        "api": ["GraphQL repository.defaultBranchRef.target.history", "GET /repos/{repo}/languages"],
+        "access": "Any token. Only public repositories.",
     },
     "external": {
         "description": "Public repositories of other owners with merged pull requests (all time, the newest "
@@ -1062,7 +1156,8 @@ def fetch_data(cfg):
     login = cfg["login"]
     wanted = set(cfg.get("tiles") or ())
     level = bool(cfg.get("level"))
-    user = graphql(profile_query(wanted), {"login": login})["user"]
+    habits = bool(cfg.get("coding_habits"))
+    user = graphql(profile_query(wanted, habits), {"login": login})["user"]
     contrib = user["contributionsCollection"]
     calendar = contrib["contributionCalendar"]
     # in a zone behind UTC, the calendar already holds days after today
@@ -1075,9 +1170,10 @@ def fetch_data(cfg):
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
 
-    languages = {}
+    languages, by_repo = {}, {}
     for repo in sorted(repos):
         langs, _ = rest(f"/repos/{repo}/languages")
+        by_repo[repo] = langs
         for k, v in langs.items():
             languages[k] = languages.get(k, 0) + v
 
@@ -1122,8 +1218,11 @@ def fetch_data(cfg):
             "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
             "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
         })
+    commits = fetch_commits(login, user["id"], owned) if habits else []
+    habit_data = {"commits": commits, "languages": {c["repo"]: by_repo[c["repo"]] for c in commits}}
+
     return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects,
-            "external": external}
+            "external": external, "habits": habit_data}
 
 
 # ───────────────────────── profilestudio/icons.py ─────────────────────────
@@ -1785,6 +1884,29 @@ def src(name):
 
 def image(name, alt, width="100%"):
     return f'<img src="{src(name)}" width="{width}" alt="{esc(alt)}">'
+
+
+# ── cards that may have nothing to show ──
+# Such a card writes a <metadata> mark in its SVG. Only a file that carries it is deleted or shown,
+# so an image of the user's with the same name stays as it is.
+def made_here(name, mark):
+    path = ctx.assets / name
+    return path.is_file() and mark.encode() in path.read_bytes()
+
+
+def remove_own(name, mark):
+    """Deletes the image of an earlier run, when the card has nothing to show now."""
+    if made_here(name, mark):
+        (ctx.assets / name).unlink()
+        print(f"  removed assets/{name}")
+
+
+def own_image(name, mark):
+    """The README line of the card, with the title of the SVG as alternative text; none without the file."""
+    if not made_here(name, mark):
+        return []
+    title = re.search(r"<title>(.*?)</title>", (ctx.assets / name).read_text(encoding="utf-8"), re.S)
+    return [image(name, html.unescape(title.group(1)))]
 
 
 # ───────────────────────── profilestudio/typed.py ─────────────────────────
@@ -2935,7 +3057,7 @@ PROJECTS_CARD = Card(
 # Notable contributions: public repositories of other owners the user contributed to, by stars.
 #
 # Off by default. The idea comes from the notable plugin of metrics (MIT).
-# See openspec/changes/add-notable-contributions-card/design.md.
+# See openspec/changes/archive/2026-12-24-add-notable-contributions-card/design.md.
 
 NOTABLE_FILE = "notable-contributions.svg"
 NOTABLE_MARK = "<metadata>profilestudio:notable</metadata>"  # only a file with it is deleted or shown
@@ -2992,17 +3114,10 @@ def notable_alt(rows):
     return f"{ctx.text['notable_title']}: {names}"
 
 
-def notable_file_is_ours():
-    path = ctx.assets / NOTABLE_FILE
-    return path.is_file() and NOTABLE_MARK.encode() in path.read_bytes()
-
-
 def build_notable(cfg, external):
     rows = notable_rows(cfg, external)
     if not rows:  # no contributions elsewhere, or turned off: the image of an earlier run goes
-        if notable_file_is_ours():
-            (ctx.assets / NOTABLE_FILE).unlink()
-            print(f"  removed assets/{NOTABLE_FILE}")
+        remove_own(NOTABLE_FILE, NOTABLE_MARK)
         return {}
     top, step = PX, 32
     ph = 92 + (len(rows) - 1) * step + 28
@@ -3028,10 +3143,9 @@ def build_notable(cfg, external):
 
 
 def notable_readme(cfg):
-    if cfg["notable_contributions"] in (None, False) or not notable_file_is_ours():
+    if cfg["notable_contributions"] in (None, False):
         return []
-    title = re.search(r"<title>(.*?)</title>", (ctx.assets / NOTABLE_FILE).read_text(encoding="utf-8"), re.S)
-    return [image(NOTABLE_FILE, html.unescape(title.group(1)))]
+    return own_image(NOTABLE_FILE, NOTABLE_MARK)
 
 
 NOTABLE_CARD = Card(
@@ -3294,6 +3408,169 @@ ACTIVITY_CARD = Card(
 )
 
 
+# ───────────────────────── profilestudio/cards/habits.py ─────────────────────────
+# Coding habits: commits by hour and weekday in the user's time zone, and the languages behind them.
+#
+# Off by default. The idea comes from the habits plugin of metrics (MIT).
+# See openspec/changes/add-habits-card/design.md.
+
+HABITS_FILE = "coding-habits.svg"
+HABITS_MARK = "<metadata>profilestudio:habits</metadata>"
+# Fewer commits, or all of them on a few days, and the charts would show noise as a habit.
+HABIT_MIN_COMMITS = 50
+HABIT_MIN_DAYS = 10
+HABIT_LANGUAGES = 4  # rows at most
+HABIT_TIES = 3  # with more hours or days tied at the top there is no peak to name
+HABIT_SEGMENTED = ("terminal", "classic", "git", "handheld", "crt")  # block bars, like their progress bars
+HABIT_RX = {"editor": 1.5, "win11": 3, "macos": 5, "ide": 2.5, "vim": 1, "notebook": 1, "browser": 3, "sql": 0}
+
+
+def main_language(languages, ignore):
+    """The largest language of a repository that is not ignored, or None."""
+    kept = [(size, name) for name, size in languages.items() if name not in ignore]
+    return max(kept)[1] if kept else None
+
+
+def habit_summary(cfg, habits):
+    """(commits by hour, by weekday from Sunday, total, days with commits, [(language, share)])."""
+    hours, weekdays, days, languages = [0] * 24, [0] * 7, set(), {}
+    ignore = set(cfg["languages_ignore"])
+    main = {repo: main_language(found, ignore) for repo, found in habits["languages"].items()}
+    for commit in habits["commits"]:
+        local = parse_time(commit["date"]).astimezone(ctx.zone)  # the offset of that date, not of today
+        hours[local.hour] += 1
+        weekdays[(local.weekday() + 1) % 7] += 1  # Sunday first, as the activity map
+        days.add(local.date())
+        language = main.get(commit["repo"])
+        if language:
+            languages[language] = languages.get(language, 0) + 1
+    return hours, weekdays, sum(hours), len(days), lang_segments(languages, ())[:HABIT_LANGUAGES]
+
+
+def busiest(counts):
+    """Positions of the largest count."""
+    return [i for i, n in enumerate(counts) if n == max(counts)]
+
+
+def busiest_names(counts, names):
+    found = busiest(counts)
+    return ", ".join(names[i] for i in found) if len(found) <= HABIT_TIES else ctx.text["hab_no_peak"]
+
+
+def zone_label(name):
+    return f"UTC{name}" if name[0] in "+-" else name
+
+
+def habit_bar(x, base, width, height, peak):
+    """A bar standing on base. The peak is solid; its height and number already tell it apart."""
+    fill = 'class="ac"' + ("" if peak else ' fill-opacity=".6"')
+    if ctx.theme in HABIT_SEGMENTED:
+        out, done = "", 0
+        while done < height - 0.5:
+            part = min(4, height - done)
+            out += f'<rect x="{x:.1f}" y="{base - done - part:.1f}" width="{width}" height="{part:.1f}" {fill}/>'
+            done += 5
+        return out
+    rx = min(HABIT_RX.get(ctx.theme, 3), height / 2)
+    return f'<rect x="{x:.1f}" y="{base - height:.1f}" width="{width}" height="{height:.1f}" rx="{rx:.1f}" {fill}/>'
+
+
+def habit_chart(x, width, base, height, counts, labels, bar_width, numbered):
+    """A column chart. numbered: positions whose count is written above the bar."""
+    body, top, slot = "", max(counts), width / len(counts)
+    if ctx.theme == "classic":  # sunken white panel
+        y = base - height - 18
+        body += (f'<rect x="{x}" y="{y}" width="{width}" height="{base - y}" class="track"/>'
+                 + bevel(x, y, width, base - y, raised=False))
+    body += f'<line x1="{x}" y1="{base}.5" x2="{x + width}" y2="{base}.5" class="sep" stroke-width="1"/>'
+    for i, (n, label) in enumerate(zip(counts, labels)):
+        center = x + (i + 0.5) * slot
+        tall = max(2, height * n / top) if n else 0
+        if n:
+            body += habit_bar(center - bar_width / 2, base, bar_width, tall, n == top)
+        if i in numbered:
+            body += t(f"{center:.1f}", f"{base - tall - 5:.1f}", str(n), 10.5, "t1" if n == top else "t2",
+                      "700" if n == top else None, anchor="middle", mono=mono())
+        body += t(f"{center:.1f}", base + 15, label, 10.5, "t1" if n == top else "t2",
+                  "700" if n == top else None, anchor="middle", mono=mono())
+    return body
+
+
+def habit_languages(x, right, y, languages):
+    """Name, bar and share of each language, from the baseline y down."""
+    if not languages:
+        return t(x, y, ctx.text["hab_no_code"], 12, "t2", mono=mono())
+    body, bar_x = "", x + 140
+    for i, (name, share) in enumerate(languages):
+        row = y + i * 22
+        body += t(x, row, fit(LANG_LABELS.get(name, name), 12.5, 128, mono=mono()), 12.5, "t1", mono=mono())
+        body += bar(bar_x, row - 9, right - 48 - bar_x, 10, share, color=lang_color(name))
+        body += t(right, row, f"{share:.0%}" if share >= 0.005 else "<1%", 12, "t2", anchor="end", mono=mono())
+    return body
+
+
+def build_habits(cfg, habits):
+    if not cfg["coding_habits"]:
+        remove_own(HABITS_FILE, HABITS_MARK)
+        return {}
+    hours, weekdays, total, days, languages = habit_summary(cfg, habits)
+    if total < HABIT_MIN_COMMITS or days < HABIT_MIN_DAYS:
+        print(f"  note: no coding habits card: it needs {HABIT_MIN_COMMITS} commits on {HABIT_MIN_DAYS} different "
+              f"days, found {total} on {days}")
+        remove_own(HABITS_FILE, HABITS_MARK)
+        return {}
+
+    top, right = PX, W - IX
+    second = top + 258  # headings of the lower row
+    h = second + 111 + 30 + M
+    defs, body = shell(W, h, title=window_title("habits", ctx.text["hab_title"], "git log — habits"))
+    body += titles(top, ctx.text["hab_title"], ctx.text["hab_sub"].format(n=total), ctx.text["hab_cmd"],
+                   ident="codingHabits", name="habits", cell=5)
+
+    hour_names = [f"{hour:02d}:00" for hour in range(24)]
+    peaks = busiest(hours)
+    peak = busiest_names(hours, hour_names)
+    body += t(IX, top + 94, ctx.text["hab_hours"], 13, "t1", "600", mono=mono())
+    body += t(right, top + 94, ctx.text["hab_peak"].format(x=peak) if len(peaks) <= HABIT_TIES else peak, 12, "t2",
+              anchor="end", mono=mono())
+    body += habit_chart(IX, IW, top + 188, 66, hours, [f"{hour:02d}" for hour in range(24)], 20,
+                        peaks if len(peaks) <= HABIT_TIES else peaks[:1])
+    zone = zone_label(cfg["timezone"])
+    body += t(IX, top + 224, ctx.text["hab_zone"].format(zone=zone), 11.5, "t2", mono=mono())
+
+    column = IX + 388
+    body += t(IX, second, ctx.text["hab_days"], 13, "t1", "600", mono=mono())
+    body += habit_chart(IX, 340, second + 96, 60, weekdays, ctx.text["weekdays"], 26, range(7))
+    body += t(column, second, ctx.text["hab_langs"], 13, "t1", "600", mono=mono())
+    body += habit_languages(column, right, second + 30, languages)
+
+    title = ctx.text["hab_alt"].format(hour=peak, day=busiest_names(weekdays, ctx.text["weekdays_full"]), zone=zone)
+    return {HABITS_FILE: svg(W, h, title, HABITS_MARK + body, defs)}
+
+
+def habits_readme(cfg):
+    if not cfg["coding_habits"]:
+        return []
+    return own_image(HABITS_FILE, HABITS_MARK)
+
+
+HABITS_CARD = Card(
+    id="habits",
+    name="Coding habits",
+    build=build_habits,
+    readme=habits_readme,
+    section="h_habits",
+    data=("habits",),
+    options={
+        "coding_habits": {
+            "type": ["boolean", "null"], "default": False,
+            "description": "Card with your commits by hour and weekday, in \"timezone\", and the main languages of "
+                           "those repositories. From your public repositories. It shows when you usually work.",
+        },
+    },
+)
+
+
 # ───────────────────────── profilestudio/cards/footer.py ─────────────────────────
 # Footer: a strip that closes the README, with the band of the header upside down.
 #
@@ -3313,10 +3590,7 @@ def footer_texts(cfg):
 
 def build_footer(cfg):
     if not cfg["footer"]:
-        path = ctx.assets / FOOTER_FILE
-        if path.is_file() and FOOTER_MARK.encode() in path.read_bytes():
-            path.unlink()
-            print(f"  removed assets/{FOOTER_FILE}")
+        remove_own(FOOTER_FILE, FOOTER_MARK)
         return {}
     left, right = footer_texts(cfg)
     size, small = 15, 13
@@ -3378,6 +3652,7 @@ CARDS = (
     LANGUAGES_CARD,
     TOOLKIT_CARD,
     ACTIVITY_CARD,
+    HABITS_CARD,
     FOOTER_CARD,
 )
 
@@ -3714,7 +3989,7 @@ def build_preview(cfg):
 # The quality report that closes a run: contrast, alt text, image size and motion. Warnings only.
 #
 # The checks take data and return messages; read_images() is the only part that reads files.
-# See openspec/changes/add-accessibility-checks/design.md for the limits.
+# See openspec/changes/archive/2026-12-24-add-accessibility-checks/design.md for the limits.
 
 ALT_LIMIT = 500                      # characters
 IMAGE_LIMIT = 1024 * 1024            # bytes, one image

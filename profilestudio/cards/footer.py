@@ -4,7 +4,7 @@ Off by default. The idea of a banner and its matching footer comes from capsule-
 See openspec/changes/add-header-styles/design.md.
 """
 from ..banner import BAND_EXTENT, band, band_sides, banner_css
-from ..card import Card, image
+from ..card import Card, image, remove_own
 from ..drawing import IW, IX, M, W, bevel, fit, svg, t, text_width
 from ..state import ctx
 from ..styles import mono
@@ -23,10 +23,7 @@ def footer_texts(cfg):
 
 def build_footer(cfg):
     if not cfg["footer"]:
-        path = ctx.assets / FOOTER_FILE
-        if path.is_file() and FOOTER_MARK.encode() in path.read_bytes():
-            path.unlink()
-            print(f"  removed assets/{FOOTER_FILE}")
+        remove_own(FOOTER_FILE, FOOTER_MARK)
         return {}
     left, right = footer_texts(cfg)
     size, small = 15, 13

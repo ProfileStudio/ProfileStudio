@@ -75,7 +75,7 @@ data/profile.json has 2 errors:
 | `accent` | a color (`cyan`, `green`, `amber`, `magenta`), a Linux distro (`ubuntu`, `arch`, `debian`, `fedora`, `mint`, `cachyos`) or a system color (`vscode`, `ide`, `notebook`, `win`, `mac`, `browser`, `sql`, `git`). Or your own color: `"#ff6600"` (both modes) or `{"light": "#4b5563", "dark": "#d4d8de"}`. `crt` uses it as phosphor (`amber`, `green`, `cyan`, `magenta`). `classic` and `handheld` ignore it | terminal `cyan`, editor `vscode`, ide `ide`, vim `green`, notebook `notebook`, win11 `win`, macos `mac`, crt `amber`, browser `browser`, sql `sql`, git `git` |
 | `host` | host shown as `user@host` in the terminal title bar | the distro of `accent`, else `github` |
 | `lang` | `en`, `es` | `en` |
-| `timezone` | zone that decides which day is today: an IANA name (`America/Santiago`) or a fixed offset (`-03:00`) | `UTC` |
+| `timezone` | zone that decides which day is today, and the hours of the [coding habits](#coding-habits) card: an IANA name (`America/Santiago`) or a fixed offset (`-03:00`) | `UTC` |
 | `streak_skip_days` | weekdays that do not break a streak: `monday` to `sunday`, at most six | `[]` |
 | `tiles` | up to four of the metrics below | `repos`, `contributions`, `prs`, `production` |
 | `level` | `true` adds an overall level (1 to 10) to the profile signal card | `false` |
@@ -330,6 +330,31 @@ stars. Off by default; `true` or `{}` turns it on.
 - With nothing to show there is no card and no heading, and the image of an earlier run is deleted.
 
 Idea from the `notable` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
+
+## Coding habits
+
+`coding_habits` (set it to `true`) adds a card, after the activity card, with your commits by hour of day and
+by day of the week (Sunday first), and the main languages of those repositories. Off by default.
+**It publishes when you usually work**: turn it on only if you are fine with that.
+
+- **Time zone**: hours and days are those of `timezone` (UTC without it), printed on the card. With
+  an IANA name each commit uses the offset of its own date, daylight saving time included.
+- **Commits**: yours (with an email of your account), in the default branch of your own public
+  repositories that are not forks, authored in the last 365 days. Merge commits are not counted,
+  and a commit that is in two repositories counts once.
+- **Repositories**: the 30 most recently pushed.
+- **Languages**: each commit counts for the largest language of its repository, after
+  `languages_ignore`, not for the files it changed. The four with most commits are listed, as shares
+  of the commits that have a language.
+- **Minimum**: 50 commits on 10 different days. With fewer there is no card and no heading, the
+  image of an earlier run is deleted, and the run says how many it found.
+- **Peak**: the hours or days tied at the top are named, up to three; with more, there is no single
+  peak.
+- **Cost**: at most 6 GraphQL queries (1 point of the rate limit each) and no REST request: up to 3
+  for the newest 100 commits of every repository, the rest for older pages. Past that the card uses
+  what was read and the run says so.
+
+Idea from the `habits` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
 
 ## Languages and toolkit
 

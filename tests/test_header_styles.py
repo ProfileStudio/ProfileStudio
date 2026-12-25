@@ -410,6 +410,17 @@ class FooterTest(unittest.TestCase):
         self.assertIn('alt="Gracias por la visita · github.com/fixture-small-user"',
                       snapshots.result("banner-slice-classic-es").text("README.md"))
 
+    def test_with_the_habits_card_the_footer_closes(self):
+        run = run_small(coding_habits=True, timezone="-03:00", header_style="wave", typing=LINES, footer=True)
+        readme = run.text("README.md")
+        order = [readme.index(f"assets/{name}") for name in ("header.svg", "consistency-signal.svg", "coding-habits.svg",
+                                                             "footer.svg", "made-with.svg")]
+        self.assertEqual(order, sorted(order))
+        for name, svg in run.svgs().items():
+            with self.subTest(name):
+                ET.fromstring(svg)
+        self.assertIn("no problems found", run.stdout)
+
     def test_an_empty_text_stops(self):
         for bad in ("", "  ", 3, ["x"]):
             self.assertIn("footer", stopped_by(footer=bad))

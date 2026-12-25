@@ -742,6 +742,14 @@
       "default": [],
       "description": "Weekdays that do not break a streak when they have no contributions."
     },
+    "coding_habits": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": false,
+      "description": "Card with your commits by hour and weekday, in \"timezone\", and the main languages of those repositories. From your public repositories. It shows when you usually work."
+    },
     "footer": {
       "default": false,
       "anyOf": [
