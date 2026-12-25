@@ -4451,7 +4451,7 @@ MD_LONE_TAG = re.compile(r" {0,3}</?[A-Za-z][A-Za-z0-9-]*(?:[^<>\"']|\"[^\"<]*\"
 MD_PROTECTED = re.compile(
     r"<(code|pre)\b[^<>]*>[^<]*</\1>"  # code, already text
     r"|<((?:https?://|mailto:)[^\s<>]*)>"  # an autolink
-    r"|</?[A-Za-z!](?:[^<>\"']|\"[^\"<]{0,4000}\"|'[^'<]{0,4000}')*>"  # any other tag, attributes included
+    r"|</?[A-Za-z!](?:[^<>\"']|\"[^\"<]*\"|'[^'<]*')*>"  # any other tag, attributes included
     r"|\\([\\`*_{}\[\]()#+\-.!|>~])")  # an escaped character
 MD_TARGET = (r"(?:\([ \t]{0,20}<?((?:[^\s()<>]|\([^\s()<>]{0,500}\)){0,2000})>?(?:[ \t]{1,20}\"[^\"\n]{0,300}\")?"
              r"[ \t]{0,20}\)|\[([^\[\]]{0,200})\])")
@@ -4731,9 +4731,10 @@ def build_preview(cfg):
         data = base64.b64encode((ctx.root / m.group(1)).read_bytes()).decode()
         return f'src="data:image/svg+xml;base64,{data}"'
 
-    readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, current_readme(cfg))
-    out = markdown_preview(PREVIEW_CODE.sub(shown_code, readme))
-    (ctx.root / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", "\n".join(out)), encoding="utf-8")
+    # Markdown first: base64 makes the tags huge. Code is escaped by then, so no src of it matches.
+    page = "\n".join(markdown_preview(PREVIEW_CODE.sub(shown_code, current_readme(cfg))))
+    page = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, page)
+    (ctx.root / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", page), encoding="utf-8")
 
 
 # ───────────────────────── profilestudio/quality.py ─────────────────────────

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from profilestudio.icons import icon_slug
 from profilestudio.preview_markdown import markdown_preview
+from profilestudio.quality import ImageCollector
 from profilestudio.validate import profile_errors
 
 from .support import REPO_ROOT, load_fixture, run_generator
@@ -531,6 +532,27 @@ class Preview(unittest.TestCase):
             attributes = re.findall(r'([\w-]+)="[^"]*"', tag)
             self.assertEqual(attributes, ["src", "alt"], tag)
         self.assertNotIn('"onmouseover="', out)
+
+    def test_cards_keep_their_images_and_alt_texts(self):
+        def images(page):
+            parser = ImageCollector()
+            parser.feed(page)
+            return [image.alt for image in parser.images]
+
+        fixture = load_fixture("small")
+        first, *rest = fixture["config"]["projects"]
+        first = {**first, "title": "A*b*c _d_ [x](https://e.f)", "desc": "**bold** and ![i](https://e.f/i.png)"}
+        code = 'Write `<img src="assets/header.svg">`:\n\n```\n<img src="assets/header.svg">\n```'
+        config = {**fixture["config"], "projects": [first, *rest],
+                  "toolkit": [{"label": "Long", "items": [f"**tool** number {i}" for i in range(250)]}],
+                  "extra_sections": [{"heading": "Code", "html": code}]}
+        out = run_generator({**fixture, "config": config})
+        readme, preview = out.text("README.md"), out.text("preview.html")
+        cards = readme.replace(code, "")
+        self.assertIn("**bold**", cards)
+        self.assertEqual(images(preview), images(cards))
+        self.assertEqual(preview.count("src=&quot;assets/header.svg&quot;"), 2)
+        self.assertNotIn('src="assets/', preview)
 
     def test_one_megabyte_ends_soon(self):
         for unit in ("**a ", "[a](", "![", "- x\n", "> ", "| a\n|-\n", "<a ", "_", "[", "a | b\n"):
