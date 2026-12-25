@@ -1,7 +1,7 @@
 """Brand logos from one pinned simple-icons release (CC0-1.0), cached in the profile repository.
 
 Everything read here, downloaded or cached, is untrusted: only a checked path and color are used.
-See openspec/changes/add-toolkit-icons/design.md.
+See openspec/changes/archive/2026-12-23-add-toolkit-icons/design.md.
 """
 import http.client
 import json

@@ -485,7 +485,7 @@ GIT_STYLE = """<style>
 </style>"""
 
 # "heatmap_palette": "colorblind". Levels 1 to 4 on light and on dark backgrounds. They differ in
-# lightness, not only in hue (measurements in openspec/changes/add-accessibility-checks/design.md).
+# lightness, not only in hue (measurements in openspec/changes/archive/2026-12-24-add-accessibility-checks/design.md).
 HEATMAP_COLORBLIND = (("#2b8fe7", "#016cc1", "#004a97", "#002472"),
                       ("#225fa6", "#3b85cb", "#4db1f0", "#8ee4ff"))
 
@@ -1229,7 +1229,7 @@ def fetch_data(cfg):
 # Brand logos from one pinned simple-icons release (CC0-1.0), cached in the profile repository.
 #
 # Everything read here, downloaded or cached, is untrusted: only a checked path and color are used.
-# See openspec/changes/add-toolkit-icons/design.md.
+# See openspec/changes/archive/2026-12-23-add-toolkit-icons/design.md.
 
 ICON_VERSION = "16.41.0"
 ICON_SOURCE = f"https://cdn.jsdelivr.net/npm/simple-icons@{ICON_VERSION}"
@@ -1666,7 +1666,7 @@ def build_badge():
 # The band of "header_style" and of the footer: its colors, its shapes and its contrast.
 #
 # The band is the background of a window's content, drawn by each theme in its own way.
-# See openspec/changes/add-header-styles/design.md.
+# See openspec/changes/archive/2026-12-24-add-header-styles/design.md.
 
 HEADER_STYLES = ("default", "wave", "slice", "rounded")
 TEXT_CONTRAST = 4.5  # below it, the report warns
@@ -3412,7 +3412,7 @@ ACTIVITY_CARD = Card(
 # Coding habits: commits by hour and weekday in the user's time zone, and the languages behind them.
 #
 # Off by default. The idea comes from the habits plugin of metrics (MIT).
-# See openspec/changes/add-habits-card/design.md.
+# See openspec/changes/archive/2026-12-24-add-habits-card/design.md.
 
 HABITS_FILE = "coding-habits.svg"
 HABITS_MARK = "<metadata>profilestudio:habits</metadata>"
@@ -3575,7 +3575,7 @@ HABITS_CARD = Card(
 # Footer: a strip that closes the README, with the band of the header upside down.
 #
 # Off by default. The idea of a banner and its matching footer comes from capsule-render (MIT).
-# See openspec/changes/add-header-styles/design.md.
+# See openspec/changes/archive/2026-12-24-add-header-styles/design.md.
 
 FOOTER_FILE = "footer.svg"
 FOOTER_MARK = "<metadata>profilestudio:footer</metadata>"  # only a file with it is deleted

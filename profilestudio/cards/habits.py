@@ -1,7 +1,7 @@
 """Coding habits: commits by hour and weekday in the user's time zone, and the languages behind them.
 
 Off by default. The idea comes from the habits plugin of metrics (MIT).
-See openspec/changes/add-habits-card/design.md.
+See openspec/changes/archive/2026-12-24-add-habits-card/design.md.
 """
 from ..card import Card, own_image, remove_own
 from ..drawing import IW, IX, M, PX, W, bar, bevel, fit, svg, t
