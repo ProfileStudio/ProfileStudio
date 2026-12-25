@@ -51,10 +51,14 @@ def rest_all(path):
         page += 1
 
 
-def graphql(query, variables):
+def graphql(query, variables, partial=False):
+    """The data of a query. partial: GitHub may answer data next to errors (a missing node); then the data is
+    returned and the errors are noted, instead of stopping the run."""
     body, _ = request("https://api.github.com/graphql", {"query": query, "variables": variables})
     if "errors" in body:
-        sys.exit(f"GraphQL error: {body['errors']}")
+        if not (partial and body.get("data")):
+            sys.exit(f"GraphQL error: {body['errors']}")
+        print(f"  note: GraphQL answered with errors for some items: {str(body['errors'])[:200]}")
     return body["data"]
 
 
@@ -65,6 +69,111 @@ def optional_request(call, *args):
     except (SystemExit, OSError) as error:  # graphql() and rest() stop the run with SystemExit
         print(f"  note: left out of the achievements: {str(error)[:200]}")
         return None
+
+
+def project_key(p):
+    """Where fetch_data() files a featured item: its repository, or "gist:" and the id of its gist."""
+    return f"gist:{p['gist']}" if "gist" in p else p["repo"]
+
+
+def gist_info(gist_id):
+    """A public gist's owner, dates, files and languages, from REST. Stars come from featured_gists()."""
+    try:
+        meta, _ = rest(f"/gists/{gist_id}")
+    except SystemExit as error:
+        code = str(error.code)
+        if code.startswith("Error 404"):
+            sys.exit(f"projects: the gist {gist_id} does not exist, or the token cannot see it.")
+        if re.match(r"Error 5\d\d", code):
+            status = code.split()[1]
+            sys.exit(f"projects: GitHub could not deliver the gist {gist_id} (error {status}); try again later.")
+        raise
+    if not meta["public"]:  # showing a secret gist would publish its link
+        sys.exit(f"projects: the gist {gist_id} is secret. Only public gists can be featured.")
+    files = [{"name": f["filename"], "language": f.get("language"), "size": f.get("size") or 0}
+             for f in meta["files"].values()]
+    owner = (meta.get("owner") or {}).get("login")
+    return {"owner": owner, "updated_at": meta["updated_at"], "files": files, "languages": gist_languages(files)}
+
+
+def gist_languages(files):
+    """Bytes by language. A file without a language counts for the gist, not for the bar."""
+    languages = {}
+    for f in files:
+        if f["language"]:
+            languages[f["language"]] = languages.get(f["language"], 0) + f["size"]
+    return languages
+
+
+GIST_FIELDS = "isPublic updatedAt stargazerCount owner{login} files(limit:300){name size language{name}}"
+
+
+def gist_from_graphql(gist_id, node):
+    """The same data as gist_info(), from one node of the profile's GraphQL query."""
+    if not node["isPublic"]:
+        sys.exit(f"projects: the gist {gist_id} is secret. Only public gists can be featured.")
+    files = [{"name": f["name"], "language": (f.get("language") or {}).get("name"), "size": f.get("size") or 0}
+             for f in node["files"]]
+    return {"owner": (node.get("owner") or {}).get("login"), "updated_at": node["updatedAt"], "files": files,
+            "languages": gist_languages(files), "stars": node["stargazerCount"]}
+
+
+def gists_of_profile(login, gist_ids):
+    """{gist id: node} of the gists of the profile's own query: one request. A gist of another owner is None."""
+    fields = " ".join(f"g{gid}: gist(name: {json.dumps(gid)}) {{ {GIST_FIELDS} }}" for gid in gist_ids)
+    query = f"query GistsOfLogin($login: String!) {{ user(login: $login) {{ {fields} }} }}"
+    try:
+        found = graphql(query, {"login": login}, partial=True)
+    except (SystemExit, OSError) as error:  # the whole query failed: every gist is asked over REST
+        print(f"  note: the gists of {login} are asked one by one: {str(error)[:200]}")
+        return {}
+    user = (found or {}).get("user") or {}
+    return {gid: user.get(f"g{gid}") for gid in gist_ids}
+
+
+def gist_stars(owner, gist_ids):
+    """{gist id: stargazerCount}: one GraphQL query for all the gists of one owner. None where GitHub does not say."""
+    stars = {gid: None for gid in gist_ids}
+    if owner is None:  # an anonymous gist has no owner to ask
+        print("  note: stars of an anonymous gist left out")
+        return stars
+    fields = " ".join(f"g{gid}: gist(name: {json.dumps(gid)}) {{ stargazerCount }}" for gid in gist_ids)
+    query = f"query GistStars($login: String!) {{ user(login: $login) {{ {fields} }} }}"
+    try:
+        found = graphql(query, {"login": owner})
+    except (SystemExit, OSError) as error:  # graphql() stops the run with SystemExit
+        print(f"  note: stars of the gists left out: {str(error)[:200]}")
+        return stars
+    user = (found or {}).get("user") or {}
+    for gid in gist_ids:
+        node = user.get(f"g{gid}")
+        if node and isinstance(node.get("stargazerCount"), int):
+            stars[gid] = node["stargazerCount"]
+    return stars
+
+
+def featured_gists(projects, login):
+    """{project_key: data} of the gists among the featured items. The profile's own gists come from one GraphQL
+    query; the others, and those GraphQL does not give, from REST, with their stars from GraphQL per owner."""
+    ids = list(dict.fromkeys(p["gist"] for p in projects if "gist" in p))
+    if not ids:  # no request at all
+        return {}
+    own = gists_of_profile(login, ids)
+    found, asked = {}, []
+    for gid in ids:
+        node = own.get(gid)
+        if node:
+            found[gid] = gist_from_graphql(gid, node)
+        else:
+            asked.append(gid)
+    infos = {gid: gist_info(gid) for gid in asked}
+    for owner in {info["owner"] for info in infos.values()}:
+        owned_ids = [gid for gid, info in infos.items() if info["owner"] == owner]
+        stars = gist_stars(owner, owned_ids)
+        for gid in owned_ids:
+            infos[gid]["stars"] = stars[gid]
+    found.update(infos)
+    return {f"gist:{gid}": info for gid, info in found.items()}
 
 
 def commit_count(repo):
@@ -342,9 +451,12 @@ DATA = {
         "access": "Any token; a private featured repository needs one that can read it.",
     },
     "projects": {
-        "description": "By featured repository: commits, pushed_at and languages.",
-        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits"],
-        "access": "Any token; a private featured repository needs one that can read it.",
+        "description": "By featured item. Repository: commits, pushed_at and languages. Gist (by its id): "
+                       "owner, updated_at, files (name, language, size), stars and languages; a secret gist stops the run.",
+        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits",
+                "GraphQL user.gist (the profile's gists, one query)", "GET /gists/{id} (other owners' gists)",
+                "GraphQL user.gist.stargazerCount (other owners' gists, one query per owner)"],
+        "access": "Any token; a private featured repository needs one that can read it. Gists need a public one; stars need a token.",
     },
 }
 
@@ -369,7 +481,7 @@ def fetch_data(cfg):
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     public = [r for r in owned if not r.get("private")]
-    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
+    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"] if "repo" in p}
 
     languages, by_repo = {}, {}
     for repo in sorted(repos):
@@ -380,9 +492,12 @@ def fetch_data(cfg):
 
     projects = {}
     for p in cfg["projects"]:
+        if "repo" not in p:
+            continue
         meta, _ = rest(f"/repos/{p['repo']}")
         langs, _ = rest(f"/repos/{p['repo']}/languages")
         projects[p["repo"]] = {"commits": commit_count(p["repo"]), "pushed_at": meta["pushed_at"], "languages": langs}
+    projects.update(featured_gists(cfg["projects"], login))
 
     metrics = {
         "repos": len(repos),

@@ -577,11 +577,10 @@
     "projects": {
       "type": "array",
       "minItems": 1,
-      "description": "Featured repositories, best with exactly 4.",
+      "description": "Featured repositories and gists, best with exactly 4. Each item has repo or gist.",
       "items": {
         "type": "object",
         "required": [
-          "repo",
           "title",
           "label",
           "desc",
@@ -593,7 +592,12 @@
           "repo": {
             "type": "string",
             "pattern": "^[^/]+/[^/]+$",
-            "description": "owner/name; may belong to an organization."
+            "description": "owner/name; may belong to an organization. Instead of gist."
+          },
+          "gist": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]+$",
+            "description": "Id of a public gist, as in gist.github.com/<owner>/<id>. Instead of repo."
           },
           "title": {
             "type": "string",

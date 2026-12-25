@@ -59,7 +59,8 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
   requests merged, other people's repos you contributed to, all-time contributions) and an optional
   level from your public activity, off by default.
 - **Selected work**: four project cards with description, stack, status, commit count, last push
-  and language split.
+  and language split. A featured item can also be a public gist, with its files, stars and last
+  update (`gist` instead of `repo`; idea from [github-stats-extended](https://github.com/stats-organization/github-stats-extended), MIT).
 - **Notable contributions**, off by default: public repositories of other owners with your merged
   pull requests or commits, by stars (`"notable_contributions": true`;
   [details](plugin/skills/github-profile/reference/configuration.md#notable-contributions)). Idea

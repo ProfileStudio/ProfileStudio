@@ -289,11 +289,13 @@ animation are original.
 
 ## Featured work
 
-`projects` is a list, best with exactly 4 (two rows of two). Each item:
+`projects` is a list, best with exactly 4 (two rows of two). Each item is a repository or a gist:
+give `repo` or `gist`, never both and never neither. Each item:
 
 | Key | Notes |
 |---|---|
-| `repo` | `owner/name`; may belong to an organization. |
+| `repo` | `owner/name`; may belong to an organization. Instead of `gist`. |
+| `gist` | Id of a public gist: the last part of `gist.github.com/<owner>/<id>`, in hexadecimal. Instead of `repo`. A secret gist stops the run, because showing it would publish its link. |
 | `title` | Display name. |
 | `label` | Small caps line above the title, e.g. `WEB APP · PWA`. |
 | `desc` | About 150 characters, from the repo's README. |
@@ -301,7 +303,20 @@ animation are original.
 | `status` | Short footer line, e.g. "In production · Vercel" (keep under about 28 characters). |
 | `kind` | `prod` (green dot) or `proto` (amber dot). |
 
-Commits, last push date and the language bar are fetched live.
+Commits, last push date and the language bar are fetched live. A gist card shows its number of files,
+its stars and its last update where a repository shows commits and push date. Its bar and donut count
+the languages of its files (a file without a language counts for the files only), and the line under the
+title names its first file, cut when long. When the footer has no room, the card drops the file count
+first, then the stars, and keeps the date.
+
+The gists of the profile come from one GraphQL request. A gist of another owner, or one that query does
+not return, is read over REST, and its stars come from GraphQL with one query per owner. When GitHub does
+not give a star count, the card leaves the stars out and the run says so. A gist that does not exist, that
+the token cannot see, or that is secret stops the run with a message; so does a gist that GitHub cannot
+deliver (a server error), which names its id. Gists do not count in the language stack, the achievements
+or the metrics; the `production` count does include a gist whose `kind` is `prod`.
+
+Idea from [github-stats-extended](https://github.com/stats-organization/github-stats-extended) (MIT), which has gist cards. No code was copied.
 
 ## Notable contributions
 
