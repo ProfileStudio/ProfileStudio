@@ -1,6 +1,7 @@
 """plugin/skills/github-profile/scripts/import_readme.py, with invented READMEs."""
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -125,6 +126,49 @@ Me gustan los juegos de mesa 🎲 y explicar cosas.
 | Juego | Nota |
 |-------|------|
 | Go    | 10   |
+"""
+
+
+THEMED = """## Connect
+
+[![gh](https://img.shields.io/badge/GitHub-000#gh-light-mode-only)](https://github.com/ada?tab=followers#gh-light-mode-only)
+[![gh](https://img.shields.io/badge/GitHub-fff#gh-dark-mode-only)](https://github.com/ada#gh-dark-mode-only)
+[![yt](https://img.shields.io/badge/YouTube-f00)](https://youtube.com/c/ada?sub_confirmation=1)
+[![yt](https://img.shields.io/badge/YouTube-f00)](https://www.youtube.com/c/ada)
+[![fb](https://img.shields.io/badge/Facebook-00f)](https://facebook.com/profile.php?id=42&ref=x)
+"""
+
+OWN_IMAGES = """## Demos
+
+![demo](https://raw.githubusercontent.com/me/snake-game/main/demo.gif)
+
+![shot](https://raw.githubusercontent.com/me/github-readme-stats-clone/main/shot.png)
+
+![a](https://example.com/streak-stats/api/top-langs.png)
+
+![b](assets/activity-graph.png)
+
+[![repo stars](https://img.shields.io/github/stars/me/tool)](https://github.com/me/tool)
+"""
+
+PINNED = """## Pinned
+
+[![card](https://github-readme-stats.vercel.app/api/pin/?username=me&repo=tool)](https://github.com/me/tool-repo)
+
+[![total](https://img.shields.io/github/stars/me)](https://example.org/stars-page)
+
+![snake](https://raw.githubusercontent.com/me/me/output/github-contribution-grid-snake-dark.svg)
+"""
+
+LONG_TITLE = """# Oiii eu sou a Marina Exemplo, criadora de conteudo e professora
+
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python)
+
+# Empty one
+
+# Next one
+
+Words here.
 """
 
 
@@ -283,6 +327,89 @@ class Untrusted(unittest.TestCase):
                 except ValueError:
                     pass  # refused is an answer too
                 self.assertLess(time.perf_counter() - start, 15)
+
+
+class Review(unittest.TestCase):
+    def test_own_images_are_not_widgets(self):
+        result = run(OWN_IMAGES)
+        self.assertEqual(result["widgets"], [])
+        for part in ("demo.gif", "shot.png", "top-langs.png", "activity-graph.png", "github/stars/me/tool",
+                     "(https://github.com/me/tool)"):
+            self.assertIn(part, sections(result)["Demos"])
+
+    def test_widgets_keep_their_destination(self):
+        result = run(PINNED)
+        self.assertEqual([w.get("link") for w in result["widgets"]],
+                         ["https://github.com/me/tool-repo", "https://example.org/stars-page", None])
+        self.assertEqual([w["service"] for w in result["widgets"]][1:], ["stars badge", "contribution snake"])
+
+    def test_one_link_per_profile(self):
+        result = run(THEMED)
+        self.assertEqual([link["url"] for link in result["profile"]["links"]],
+                         ["https://github.com/ada", "https://youtube.com/c/ada",
+                          "https://facebook.com/profile.php?id=42"])
+
+    def test_a_network_address_is_never_a_website(self):
+        result = run("## Links\n\n[Website](https://youtube.com/adacodes)\n\n"
+                     "[Portfolio](https://github.com/ada/portfolio)\n\n[Blog](https://www.youtube.com/watch?v=1)\n")
+        self.assertEqual(result["profile"]["links"], [{"type": "youtube", "url": "https://youtube.com/adacodes"}])
+        self.assertIn("ada/portfolio", sections(result)["Links"])
+        self.assertIn("watch?v=1", sections(result)["Links"])
+
+    def test_a_title_or_greeting_is_not_a_group_name(self):
+        self.assertEqual(list(tools(run(LONG_TITLE))), ["Tools"])
+        for heading in ("Hey there, welcome", "A heading that is much too long to name a group of tools"):
+            text = f"## {heading}\n\n![Go](https://img.shields.io/badge/Go-00ADD8?logo=go)\n"
+            self.assertEqual(list(tools(run(text))), ["Tools"])
+
+    def test_an_empty_heading_is_kept_and_mentioned(self):
+        result = run(LONG_TITLE)
+        self.assertEqual(sections(result)["Empty one"], "")
+        self.assertTrue(any("'Empty one' has no content" in line for line in result["report"]))
+
+    def test_nothing_is_lost(self):
+        samples = (MARKDOWN, CENTERED, GENERATED, WIDGETS, SPANISH, THEMED, OWN_IMAGES, PINNED, LONG_TITLE)
+        for text in samples:
+            result = run(text)
+            found = []
+
+            def collect(value):
+                if isinstance(value, str):
+                    found.append(value)
+                elif isinstance(value, dict):
+                    for each in value.values():
+                        collect(each)
+                elif isinstance(value, list):
+                    for each in value:
+                        collect(each)
+
+            collect([result[key] for key in ("profile", "confirm", "widgets", "report")])
+            haystack = " ".join(found).lower()
+            visible = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+            addresses = re.findall(r'(?:https?://|mailto:)[^\s()<>"\']+|(?:src|href|srcset)="([^"]+)"', visible)
+            addresses = [a for a in addresses if a] + re.findall(r'(?:https?://|mailto:)[^\s()<>"\']+', visible)
+            values = r'(?:alt|src|href)="([^"]*)"'  # what a tag shows or leads to
+            visible = re.sub(r"<[^<>]*>", lambda m: " %s " % " ".join(re.findall(values, m[0])), visible)
+            for part in addresses + re.findall(r"[^\W_]+", visible):
+                self.assertIn(part.lower(), haystack, f"lost from {text[:30]!r}")
+
+    def test_one_megabyte_ends_soon(self):
+        def fill(unit):
+            return (unit * (10 ** 6 // len(unit) + 1))[:10 ** 6]
+
+        definitions = "".join(f"[d{i}]: https://a.io/{i}\n" for i in range(15000))
+        used = "".join(f"## H{i}\n\ntext [d{i}]\n\n" for i in range(9000))
+        cases = {"comments on a line": fill("<!-- x --> "), "link ends": fill("]("), "addresses": fill("https://a.b/ "),
+                 "links": fill("[a](https://a.io/x) "), "definitions": definitions + used,
+                 "wrappers": fill("<div>\n" + "some words here " * 4 + "\n</div>\n")}
+        for name, text in cases.items():
+            with self.subTest(name):
+                start = time.perf_counter()
+                try:
+                    run(text)
+                except ValueError:
+                    pass
+                self.assertLess(time.perf_counter() - start, 30)  # about 5 s; loose for a slow machine
 
 
 class EdgeCases(unittest.TestCase):

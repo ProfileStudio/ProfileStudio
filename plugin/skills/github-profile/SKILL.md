@@ -78,11 +78,13 @@ says. Use it like this:
   other facts. Do not rewrite the `html` of `extra_sections`. A `"heading": ""` is text that had no
   heading: offer to give it one.
 - `confirm`: add an email to `links` only on their yes.
-- `widgets`: name them with the `option` of each, and turn nothing on without a yes. To keep them in
+- `widgets`: name them with the `option` of each (`link` is where one led), and turn nothing on
+  without a yes. To keep them in
   the README as they are, run it again with `--keep-widgets`.
 - Read `report` and tell them, in plain words, what moved where, what was left out or removed, and
   what to check (an `http://` link proposed as `https://`, a section that stays whole and repeats
-  what the cards show).
+  what the cards show, a heading with no content). The report quotes the original of what left the
+  README, so they can ask for any of it back.
 - `made_by_profilestudio` true: nothing to import; use their `data/profile.json`.
 
 Pick 6 to 8 candidate projects (pinned first, then stars, commit count, recent pushes, a real

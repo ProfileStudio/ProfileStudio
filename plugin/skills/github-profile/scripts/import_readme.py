@@ -296,7 +296,8 @@ def social_type(url):
     if host == "bsky.app":
         return "bluesky" if first == "profile" and len(path) == 2 else None
     if host == "youtube.com":
-        return "youtube" if first.startswith("@") and one or first in ("c", "channel", "user") else None
+        named = one and first.lower() not in YOUTUBE_PAGES  # youtube.com/name, the old short address
+        return "youtube" if named or first in ("c", "channel", "user") else None
     if host in ("tiktok.com", "threads.net", "threads.com"):
         return ("tiktok" if host == "tiktok.com" else "threads") if one and first.startswith("@") else None
     if host in ("discord.gg", "discord.com"):
@@ -326,39 +327,82 @@ def social_type(url):
     return None
 
 
-# (pattern of host and path, service, what ProfileStudio has for it)
-WIDGETS = [(re.compile(p, re.I), name, option) for p, name, option in (
-    (r"github-readme-stats[^/]*/api/top-langs", "top languages (github-readme-stats)",
+NETWORKS = ("linkedin.com", "github.com", "gitlab.com", "codeberg.org", "x.com", "twitter.com", "bsky.app",
+            "facebook.com", "instagram.com", "threads.net", "threads.com", "tiktok.com", "youtube.com",
+            "youtu.be", "twitch.tv", "discord.gg", "discord.com", "t.me", "wa.me", "api.whatsapp.com",
+            "reddit.com", "stackoverflow.com", "dev.to", "medium.com", "hashnode.com", "hashnode.dev",
+            "substack.com", "kaggle.com", "orcid.org", "npmjs.com", "nuget.org", "ko-fi.com", "patreon.com",
+            "buymeacoffee.com", "mstdn.social", "fosstodon.org", "hachyderm.io", "mastodon.social")
+YOUTUBE_PAGES = {"watch", "playlist", "results", "shorts", "feed", "embed", "live", "hashtag", "redirect"}
+
+
+def on_a_network(url):
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == n or host.endswith("." + n) for n in NETWORKS)
+
+
+def clean_url(url):
+    """The address without what only styles or tracks it, so one profile is one link."""
+    url = re.sub(r"#gh-(light|dark)-mode-only$", "", url)
+    if not social_type(url):
+        return url
+    parts = urlsplit(url)
+    keep = {"profile.php": "id", "send": "phone"}.get(parts.path.strip("/"))
+    query = "&".join(q for q in parts.query.split("&") if keep and q.startswith(keep + "="))
+    return parts._replace(query=query, fragment="").geturl()
+
+
+# (pattern of the host, pattern of the path, service, what ProfileStudio has for it). A widget is
+# recognized by the service that draws it, never by a word somewhere in the address.
+_APP = r"[\w-]*\.(vercel\.app|herokuapp\.com|demolab\.com)$"
+WIDGETS = [(re.compile(host, re.I), re.compile(path, re.I), name, option) for host, path, name, option in (
+    (r"^github-readme-stats" + _APP + r"|\.vercel\.app$", r"^/api/top-langs/?$", "top languages (github-readme-stats)",
      'the languages card; "languages_layout": "compact" or "donut"'),
-    (r"github-readme-stats[^/]*/api/pin", "pinned repository (github-readme-stats)", '"projects"'),
-    (r"github-readme-stats[^/]*/api/wakatime", "WakaTime stats", 'no equivalent; "coding_habits" is the closest'),
-    (r"github-readme-stats", "stats card (github-readme-stats)", '"tiles" of the profile signal card'),
-    (r"streak-stats", "streak stats", "the activity card shows the current and longest streaks"),
-    (r"github-profile-trophy", "trophies", '"achievements": true'),
-    (r"activity-graph", "activity graph", "the activity card (heatmap)"),
-    (r"github-profile-summary-cards", "profile summary cards", '"coding_habits" and "tiles"'),
-    (r"komarev\.com|visitor-?badge|visitcount|hits\.(seeyoufarm|sh)|profile-views|hitcounter|count\.getloli",
-     "visitor counter", "no equivalent: the cards are static"),
-    (r"snake|platane/", "contribution snake", "no equivalent; the activity card has the heatmap"),
-    (r"readme-typing-svg", "typing animation", '"typing"'),
-    (r"capsule-render", "banner", '"header_style" and "footer"'),
-    (r"github-contributor-stats|github-readme-contribut", "contributor stats", '"notable_contributions": true'),
-    (r"wakatime\.com/share", "WakaTime chart", 'no equivalent; "coding_habits" is the closest'),
-    (r"github-stats-extended|github-profile-summary|github-stats\.|metrics\.lecoq\.io|github-metrics\.svg",
-     "third-party stats", '"tiles", languages and activity cards'),
-    (r"img\.shields\.io/github/followers", "followers badge", 'the "followers" tile'),
-    (r"img\.shields\.io/github/stars", "stars badge", 'the "stars" tile'),
+    (r"^github-readme-stats" + _APP, r"^/api/pin/?$", "pinned repository (github-readme-stats)", '"projects"'),
+    (r"^github-readme-stats" + _APP, r"^/api/wakatime", "WakaTime stats",
+     'no equivalent; "coding_habits" is the closest'),
+    (r"^github-readme-stats" + _APP, r"^/api/?$", "stats card (github-readme-stats)",
+     '"tiles" of the profile signal card'),
+    (r"^(github-readme-)?streak-stats" + _APP, "", "streak stats",
+     "the activity card shows the current and longest streaks"),
+    (r"^github-profile-trophy" + _APP, "", "trophies", '"achievements": true'),
+    (r"^(github-readme-)?activity-graph" + _APP, "", "activity graph", "the activity card (heatmap)"),
+    (r"^github-profile-summary-cards" + _APP, "", "profile summary cards", '"coding_habits" and "tiles"'),
+    (r"^komarev\.com$", r"^/ghpvc", "visitor counter", "no equivalent: the cards are static"),
+    (r"^(visitor-badge\.(laobi\.icu|glitch\.me)|(api\.)?visitorbadge\.io|hits\.(seeyoufarm\.com|sh)|"
+     r"profile-counter\.glitch\.me|count\.getloli\.com|visitcount\.itsvg\.in)$", "", "visitor counter",
+     "no equivalent: the cards are static"),
+    (r"(^|\.)(githubusercontent\.com|github\.com)$|^github\.io$",
+     r"/(github-contribution-grid-snake|github-snake)(-dark|-light)?\.(svg|gif|png)$|"
+     r"/output/(.*/)?snake(-dark|-light)?\.(svg|gif)$", "contribution snake",
+     "no equivalent; the activity card has the heatmap"),
+    (r"^readme-typing-svg" + _APP, "", "typing animation", '"typing"'),
+    (r"^capsule-render\.vercel\.app$", "", "banner", '"header_style" and "footer"'),
+    (r"^(github-contributor-stats|github-readme-contribut\w*)" + _APP, "", "contributor stats",
+     '"notable_contributions": true'),
+    (r"^(www\.)?wakatime\.com$", r"^/share/", "WakaTime chart", 'no equivalent; "coding_habits" is the closest'),
+    (r"^(github-stats-extended|github-stats)[\w-]*\.vercel\.app$|^(www\.)?github-profile-summary\.com$|"
+     r"^metrics\.lecoq\.io$", "", "third-party stats", '"tiles", languages and activity cards'),
+    (r"(^|\.)(githubusercontent\.com|github\.com)$", r"/github-metrics\.svg$", "third-party stats",
+     '"tiles", languages and activity cards'),
+    (r"^img\.shields\.io$", r"^/github/followers/[^/]+/?$", "followers badge", 'the "followers" tile'),
+    (r"^img\.shields\.io$", r"^/github/stars/[^/]+/?$", "stars badge", 'the "stars" tile'),
 )]
 
 
 def widget_of(url):
     try:
         parts = urlsplit(url)
+        host, path = (parts.hostname or "").lower(), parts.path
     except ValueError:
         return None
-    target = f"{parts.netloc}{parts.path}"
-    for pattern, name, option in WIDGETS:
-        if pattern.search(target):
+    if not host and not parts.scheme:  # a file of the repository, such as dist/github-snake.svg
+        host, path = "github.com", "/" + path.lstrip("./")
+    for host_pattern, path_pattern, name, option in WIDGETS:
+        if host_pattern.search(host) and path_pattern.search(path):
             return name, option
     return None
 
@@ -419,8 +463,13 @@ def technologies_of(url, alt):
 
 
 # ── untrusted content ──
+MAYBE_BAD = re.compile(r"[\x00-\x20\\]*[jJvVdD&]")  # how javascript:, vbscript: and data: can begin
+
+
 def bad_url(url):
     """An address that runs code or carries its own content."""
+    if not MAYBE_BAD.match(url):
+        return False
     text = re.sub(r"[\x00-\x20\\]+", "", html.unescape(url)).lower()
     return text.startswith(("javascript:", "vbscript:", "data:"))
 
@@ -557,6 +606,9 @@ def sanitize(text, removed):
     return outside_code(text, lambda part: clean_html(clean_markdown(part, removed), removed))
 
 
+BLANK_REST = re.compile(r"[ \t]*(?=\n|\Z)")
+
+
 def strip_comments(text):
     """(text without HTML comments, their contents, [(new line, lines removed before it)])."""
     skip = code_ranges(text)
@@ -574,9 +626,9 @@ def strip_comments(text):
         comments.append(content.strip())
         start = position
         line_start = text.rfind("\n", done, position) + 1 or done
-        line_end = text.find("\n", end)
-        line_end = len(text) if line_end < 0 else line_end
-        if not text[line_start:position].strip() and not text[end:line_end].strip():  # alone on its lines
+        rest = BLANK_REST.match(text, end)  # never the whole line: many comments may share one
+        if rest and not text[line_start:position].strip():  # alone on its lines
+            line_end = rest.end()
             start, end = max(line_start, done), min(line_end + 1, len(text))
         out.append(text[done:start])
         lines += out[-1].count("\n")
@@ -682,7 +734,7 @@ def split_blocks(text, line=1, wrappers=()):
                                "\n\n" if head > 1 else "\n", "\n\n" if inner[len(inner) - tail:].count("\n") > 1
                                else "\n", line + i)
                     body = inner.strip("\n").rstrip()
-                    skipped = text.count("\n", 0, open_end) + head
+                    skipped = i + text.count("\n", start, open_end) + head
                     blocks += split_blocks(body, line + skipped, wrappers + (wrapper,))
                     i += text.count("\n", start, close_end) + 1
                     pending_gap = "\n"
@@ -701,12 +753,12 @@ def split_blocks(text, line=1, wrappers=()):
                 fence = ""
         elif found and not inside:
             fence = found.group(1)
-        closes = None
+        closes, indent = None, len(each) - len(each.lstrip())
         for tag in TAG.finditer(each):
             pair = pairs.get(start + tag.start())
             if pair:
                 held = max(held, pair[2])
-                if pair[3] in BLOCK_STARTS and not inside and not each[:tag.start()].strip():
+                if pair[3] in BLOCK_STARTS and not inside and tag.start() <= indent:
                     closes = pair[2]
         current.append(i)
         if not fence and closes is not None:
@@ -820,11 +872,18 @@ class Importer:
         self.links, self.seen_links = [], set()
         self.toolkit, self.seen_tools = {}, set()
         self.confirm, self.widgets, self.report = [], [], []
+        self.seen_widgets, self.used_definitions = set(), set()
         self.removed = set()
+
+    def quote(self, line, what, text):
+        """A report line with the original of what left the README."""
+        self.report.append(f"line {line}: {what}; it was: {sanitize(text, self.removed).strip()}")
 
     # ── proposals ──
     def add_tools(self, label, names):
-        label = no_symbols(plain(label)).strip(" :-|#")[:40] or self.default_label
+        label = no_symbols(plain(label)).strip(" :-|#")
+        if not label or len(label) > 40 or SALUTATION.search(label) or GREETING.search(label):
+            label = self.default_label
         added = 0
         for name in names:
             name = name.strip()
@@ -859,6 +918,8 @@ class Importer:
             if (strict or kind == "github") and not named:
                 return None
             return "links", kind, url
+        if on_a_network(url):
+            return None  # a repository, a video or a post is not the person's website
         words = words_of(plain(item.alt))
         own = all(w in SITE_WORDS or w in ("my", "mi", "personal", "official", "oficial") for w in words)
         site = next((SITE_WORDS[w] for w in words if w in SITE_WORDS), None) if own else None
@@ -873,6 +934,7 @@ class Importer:
             url = "https://" + url[7:]
             self.report.append(f"line {line}: {kind} link was http://; proposed as {url}, check that it opens")
         url = "https://" + url[8:] if url.lower().startswith("https://") else url
+        url = clean_url(url) if key == "links" else url
         same = re.sub(r"^https://(www\.)?|/$", "", url.lower())
         if same in self.seen_links:
             return
@@ -888,7 +950,11 @@ class Importer:
     def add_widget(self, item, found):
         name, option = found
         entry = {"service": name, "url": item.src, "option": option}
-        if entry not in self.widgets:
+        if item.href and not bad_url(item.href):
+            entry["link"] = item.href
+        key = (item.src, entry.get("link"))
+        if key not in self.seen_widgets:
+            self.seen_widgets.add(key)
             self.widgets.append(entry)
 
     # ── blocks ──
@@ -928,9 +994,9 @@ class Importer:
         if moved:
             parts = [f"{len(links)} link(s)" if links else "", f"{len(tools)} technology item(s) to toolkit"
                      if tools else "", f"{len(widgets)} widget(s)" if widgets else ""]
-            self.report.append(f"line {block.line}: moved ({', '.join(p for p in parts if p)})")
+            self.quote(block.line, f"moved ({', '.join(p for p in parts if p)})", block.text)
             if lost:
-                self.report.append(f"line {block.line}: the toolkit keeps no links; dropped {', '.join(lost[:5])}")
+                self.report.append(f"line {block.line}: the toolkit keeps no links; dropped {', '.join(lost)}")
             return not (widgets and self.keep_widgets)
         if tools or links:
             self.report.append(f"line {block.line}: mixed block, kept whole; what it holds is also proposed")
@@ -972,7 +1038,7 @@ class Importer:
             return False
         for group, entries in groups:
             self.add_tools(group, [TECH.get(tech_key(e), e) for e in entries])
-        self.report.append(f"line {block.line}: technology list moved to toolkit")
+        self.quote(block.line, "technology list moved to toolkit", block.text)
         return True
 
     def move_table(self, block, label, tools_context):
@@ -1008,7 +1074,7 @@ class Importer:
             return False
         for group, names in groups:
             self.add_tools(group, names)
-        self.report.append(f"line {block.line}: technology table moved to toolkit (its header row is dropped)")
+        self.quote(block.line, "technology table moved to toolkit (its header row is dropped)", block.text)
         return True
 
     def move(self, block, label, tools_context):
@@ -1041,7 +1107,7 @@ class Importer:
                     taken.add(i)
                     if "<img" in block.title or "![" in block.title:
                         self.report.append(f"line {block.line}: the image of the title is dropped with it")
-                    self.report.append(f"line {block.line}: title moved to name ({plain(block.title)[:80]!r})")
+                    self.quote(block.line, "title moved to name", block.text)
                 break
         start = 0 if title is None else title + 1
         intro, about = True, False
@@ -1059,7 +1125,7 @@ class Importer:
                     self.role = text
                     taken.add(i)
                     start += 1
-                    self.report.append(f"line {block.line}: subtitle moved to role")
+                    self.quote(block.line, "subtitle moved to role", block.text)
                     continue
                 about = bool(ABOUT_WORDS.search(text))
                 intro = intro and (block.level > split or i == 0 and block.level == 1)  # a title
@@ -1076,13 +1142,13 @@ class Importer:
                     and ROLE_WORDS.search(text) and not GREETING.search(text) and not text.endswith(".")):
                 self.role = text
                 taken.add(i)
-                self.report.append(f"line {block.line}: short line moved to role")
+                self.quote(block.line, "short line moved to role", block.text)
             elif not self.bio and len(words_of(text)) >= 6 and not text.endswith(":"):
                 if len(text) <= BIO_LIMIT:
                     self.bio = text
                     if intro and simple:
                         taken.add(i)
-                        self.report.append(f"line {block.line}: paragraph moved to bio")
+                        self.quote(block.line, "paragraph moved to bio", block.text)
                     else:
                         self.report.append(f"line {block.line}: paragraph copied to bio and kept")
                 else:
@@ -1145,6 +1211,8 @@ class Importer:
 
         sections = [{"block": None, "blocks": [], "moved": 0}]
         label, context, sub = self.default_label, False, None
+        document_title = next((b for b in blocks if b.level), None)
+        document_title = document_title if document_title and document_title.level == 1 else None
         for i, block in enumerate(blocks):
             if i in taken:
                 continue
@@ -1152,6 +1220,8 @@ class Importer:
             if block.level and block.level <= split:
                 sections.append({"block": block, "blocks": [], "moved": 0})
                 label, context, sub = title, bool(TOOL_WORDS.search(title)), None
+                if block is document_title and not context:
+                    label = self.default_label
                 continue
             section = sections[-1]
             if block.level:
@@ -1174,36 +1244,39 @@ class Importer:
                 sub["kept"] += 1
             section["blocks"].append((block, None))
         extra = self.sections(sections, definitions)
-        kept = "\n".join(e["html"] for e in extra)
-        unused = [line for line in definitions.values() if line not in kept]
+        unused = [sanitize(line, self.removed) for name, line in definitions.items()
+                  if name not in self.used_definitions]
         if unused:
-            self.report.append(f"{len(unused)} link definition(s) not needed by the kept content")
+            self.report.append("link definition(s) not needed by the kept content: " + " ".join(unused))
         return self.result(extra)
 
     def sections(self, sections, definitions):
         extra, flattened = [], False
+        order = {name: i for i, name in enumerate(definitions)}
         for section in sections:
             head = section["block"]
             kept = []
             for block, sub in section["blocks"]:
                 if sub and sub["moved"] and not sub["kept"]:
                     section["moved"] += 1
-                    self.report.append(f"line {block.line}: heading {plain(block.text)[:60]!r} dropped, "
-                                       "its content moved")
+                    self.quote(block.line, "heading dropped, its content moved", block.text)
                 else:
                     kept.append(block)
             if not kept:
                 if not head:
                     continue
                 if section["moved"]:
-                    self.report.append(f"line {head.line}: section {plain(head.title)[:60]!r} dropped, "
-                                       "its content moved")
+                    self.quote(head.line, f"section {plain(head.title)[:60]!r} dropped, its content moved", head.text)
                     continue
+                self.report.append(f"line {head.line}: section {plain(head.title)[:60]!r} has no content; "
+                                   "it is kept, remove it if it is not wanted")
             heading = sanitize(head.title, self.removed).strip() if head else ""
             body = self.join(kept)
             body = sanitize(body, self.removed).strip("\n").rstrip()
             used = {name.lower() for name in re.findall(r"\[([^\[\]\n]{1,200})\]", body)}
-            needed = [sanitize(definitions[name], self.removed) for name in definitions if name in used]
+            used = sorted((n for n in used if n in definitions), key=order.get)
+            self.used_definitions.update(used)
+            needed = [sanitize(definitions[name], self.removed) for name in used]
             if needed:
                 body += "\n\n" + "\n".join(needed)
             if body.startswith("    "):
@@ -1282,6 +1355,9 @@ TOOL_WORDS = re.compile(r"\b(tech\w*|stack|skills?|tools?|toolkit|languages?|fra
                         r"frontend|front[- ]end|backend|back[- ]end|devops|cloud|software)\b", re.I)
 TABLE_WORDS = re.compile(r"\b(area|área|category|categor[ií]a|type|tipo|tools?|technolog\w*|tecnolog\w*|"
                          r"herramientas?|skills?|stack|lenguajes|languages|nivel)\b", re.I)
+
+
+SALUTATION = re.compile(r"^(hi|hello|hey|hola|oi+|ol[aá]|bonjour)\b", re.I)
 
 
 def greeted_name(text):
