@@ -1,6 +1,6 @@
 """Selected work: one narrow card per featured project, drawn in pairs. A featured item is a repository or a gist."""
 from ..card import Card, image
-from ..drawing import BAR, CARD_W, M, donut, draw_chips, fit, fmt_date, layout_chips, svg, t, wrap
+from ..drawing import BAR, CARD_W, M, donut, draw_chips, fit, fmt_date, layout_chips, svg, t, text_width, wrap
 from ..github import project_key
 from ..langs import lang_color, lang_segments
 from ..state import ctx
@@ -26,6 +26,8 @@ def project_title(p, info):
     if ctx.theme == "browser":
         return info["address"]
     repo = info["short"]
+    if "gist" in p and ctx.theme in ("editor", "vim", "notebook"):
+        return repo  # a gist has no repository: its first file, cut, as the title
     return {"terminal": "~/" + repo, "editor": repo + "/README.md", "ide": repo, "vim": repo + "/README.md",
             "notebook": repo + ".ipynb", "sql": f"{ctx.login}@db: {repo}", "git": "git log — " + repo,
             "handheld": repo.upper(), "crt": repo.upper()}.get(ctx.theme, p["title"])
@@ -41,16 +43,34 @@ def gist_facts(p, info):
     """The lines of a gist card: its first file, and files, stars and date where a repository has commits."""
     files = info["files"]
     name = files[0]["name"] if files else p["gist"]
-    parts = [ctx.text["gist_one"] if len(files) == 1 else ctx.text["gist_files"].format(n=len(files))]
+    items = [("files", ctx.text["gist_one"] if len(files) == 1 else ctx.text["gist_files"].format(n=len(files)))]
     if info["stars"] is not None:  # None: GitHub did not say; a zero is a real zero
-        parts.append(ctx.text["gist_star_one"] if info["stars"] == 1
-                     else ctx.text["gist_stars"].format(n=info["stars"]))
-    parts.append(fmt_date(info["updated_at"]))
+        items.append(("stars", ctx.text["gist_star_one"] if info["stars"] == 1
+                      else ctx.text["gist_stars"].format(n=info["stars"])))
+    items.append(("date", fmt_date(info["updated_at"])))  # the date is never left out
     owner = info["owner"]
     return {"where": f"gist {p['gist']}", "short": fit(name, 12, 200, mono=True),
             "address": f"gist.github.com/{owner}/{p['gist']}" if owner else f"gist.github.com/{p['gist']}",
             "line": fit(f"gist: {name}", 11.5, CARD_W - 2 * (M + 22), mono=True),
-            "meta": " · ".join(parts), "owner": owner}
+            "meta": " · ".join(text for _, text in items), "meta_items": items, "owner": owner, "is_gist": True}
+
+
+def fitted_meta(info, status):
+    """The line at the right of the footer. Where the status leaves no room, a gist drops its files, then its
+    stars, and keeps its date; a repository line is never changed."""
+    if "meta_items" not in info:
+        return info["meta"]
+    room = CARD_W - 2 * (M + 22) - 16 - text_width(status, 12) - 16  # footer: status, then this line
+    items = list(info["meta_items"])
+
+    def line(kept):
+        return " · ".join(text for _, text in kept)
+
+    for drop in ("files", "stars"):
+        if text_width(line(items), 11.5) <= room:
+            break
+        items = [item for item in items if item[0] != drop]
+    return line(items)
 
 
 def build_project(p, info, layout):
@@ -74,7 +94,7 @@ def build_project(p, info, layout):
     body += f'<line x1="{pad}" y1="{sep_y}" x2="{CARD_W - pad}" y2="{sep_y}" class="sep" stroke-width="1"/>'
     body += f'<circle cx="{pad + 4}" cy="{sep_y + 20}" r="4" class="d-{p["kind"]}"/>'
     body += t(pad + 16, sep_y + 24, p["status"], 12, "t1")
-    body += t(CARD_W - pad, sep_y + 24, info["meta"], 11.5, "t2", anchor="end")
+    body += t(CARD_W - pad, sep_y + 24, fitted_meta(info, p["status"]), 11.5, "t2", anchor="end")
     bar_y = h - M - 5
     body += (
         '<g clip-path="url(#fc)">'

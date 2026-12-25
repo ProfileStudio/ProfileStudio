@@ -923,10 +923,14 @@ def rest_all(path):
         page += 1
 
 
-def graphql(query, variables):
+def graphql(query, variables, partial=False):
+    """The data of a query. partial: GitHub may answer data next to errors (a missing node); then the data is
+    returned and the errors are noted, instead of stopping the run."""
     body, _ = request("https://api.github.com/graphql", {"query": query, "variables": variables})
     if "errors" in body:
-        sys.exit(f"GraphQL error: {body['errors']}")
+        if not (partial and body.get("data")):
+            sys.exit(f"GraphQL error: {body['errors']}")
+        print(f"  note: GraphQL answered with errors for some items: {str(body['errors'])[:200]}")
     return body["data"]
 
 
@@ -945,23 +949,58 @@ def project_key(p):
 
 
 def gist_info(gist_id):
-    """A public gist's owner, dates, files and languages. Stars come from featured_gists()."""
+    """A public gist's owner, dates, files and languages, from REST. Stars come from featured_gists()."""
     try:
         meta, _ = rest(f"/gists/{gist_id}")
     except SystemExit as error:
-        if str(error.code).startswith("Error 404"):
+        code = str(error.code)
+        if code.startswith("Error 404"):
             sys.exit(f"projects: the gist {gist_id} does not exist, or the token cannot see it.")
+        if re.match(r"Error 5\d\d", code):
+            status = code.split()[1]
+            sys.exit(f"projects: GitHub could not deliver the gist {gist_id} (error {status}); try again later.")
         raise
     if not meta["public"]:  # showing a secret gist would publish its link
         sys.exit(f"projects: the gist {gist_id} is secret. Only public gists can be featured.")
     files = [{"name": f["filename"], "language": f.get("language"), "size": f.get("size") or 0}
              for f in meta["files"].values()]
+    owner = (meta.get("owner") or {}).get("login")
+    return {"owner": owner, "updated_at": meta["updated_at"], "files": files, "languages": gist_languages(files)}
+
+
+def gist_languages(files):
+    """Bytes by language. A file without a language counts for the gist, not for the bar."""
     languages = {}
-    for f in files:  # a file without a language counts for the gist, not for the bar
+    for f in files:
         if f["language"]:
             languages[f["language"]] = languages.get(f["language"], 0) + f["size"]
-    owner = (meta.get("owner") or {}).get("login")
-    return {"owner": owner, "updated_at": meta["updated_at"], "files": files, "languages": languages}
+    return languages
+
+
+GIST_FIELDS = "isPublic updatedAt stargazerCount owner{login} files(limit:300){name size language{name}}"
+
+
+def gist_from_graphql(gist_id, node):
+    """The same data as gist_info(), from one node of the profile's GraphQL query."""
+    if not node["isPublic"]:
+        sys.exit(f"projects: the gist {gist_id} is secret. Only public gists can be featured.")
+    files = [{"name": f["name"], "language": (f.get("language") or {}).get("name"), "size": f.get("size") or 0}
+             for f in node["files"]]
+    return {"owner": (node.get("owner") or {}).get("login"), "updated_at": node["updatedAt"], "files": files,
+            "languages": gist_languages(files), "stars": node["stargazerCount"]}
+
+
+def gists_of_profile(login, gist_ids):
+    """{gist id: node} of the gists of the profile's own query: one request. A gist of another owner is None."""
+    fields = " ".join(f"g{gid}: gist(name: {json.dumps(gid)}) {{ {GIST_FIELDS} }}" for gid in gist_ids)
+    query = f"query GistsOfLogin($login: String!) {{ user(login: $login) {{ {fields} }} }}"
+    try:
+        found = graphql(query, {"login": login}, partial=True)
+    except (SystemExit, OSError) as error:  # the whole query failed: every gist is asked over REST
+        print(f"  note: the gists of {login} are asked one by one: {str(error)[:200]}")
+        return {}
+    user = (found or {}).get("user") or {}
+    return {gid: user.get(f"g{gid}") for gid in gist_ids}
 
 
 def gist_stars(owner, gist_ids):
@@ -970,7 +1009,7 @@ def gist_stars(owner, gist_ids):
     if owner is None:  # an anonymous gist has no owner to ask
         print("  note: stars of an anonymous gist left out")
         return stars
-    fields = " ".join(f"g{i}: gist(name: {json.dumps(gid)}) {{ stargazerCount }}" for i, gid in enumerate(gist_ids))
+    fields = " ".join(f"g{gid}: gist(name: {json.dumps(gid)}) {{ stargazerCount }}" for gid in gist_ids)
     query = f"query GistStars($login: String!) {{ user(login: $login) {{ {fields} }} }}"
     try:
         found = graphql(query, {"login": owner})
@@ -978,24 +1017,35 @@ def gist_stars(owner, gist_ids):
         print(f"  note: stars of the gists left out: {str(error)[:200]}")
         return stars
     user = (found or {}).get("user") or {}
-    for i, gid in enumerate(gist_ids):
-        node = user.get(f"g{i}")
+    for gid in gist_ids:
+        node = user.get(f"g{gid}")
         if node and isinstance(node.get("stargazerCount"), int):
             stars[gid] = node["stargazerCount"]
     return stars
 
 
-def featured_gists(projects):
-    """{project_key: data} of the gists among the featured items; no request when there are none."""
-    ids = [p["gist"] for p in projects if "gist" in p]
-    if not ids:
+def featured_gists(projects, login):
+    """{project_key: data} of the gists among the featured items. The profile's own gists come from one GraphQL
+    query; the others, and those GraphQL does not give, from REST, with their stars from GraphQL per owner."""
+    ids = list(dict.fromkeys(p["gist"] for p in projects if "gist" in p))
+    if not ids:  # no request at all
         return {}
-    infos = {gid: gist_info(gid) for gid in dict.fromkeys(ids)}
-    stars = {}
+    own = gists_of_profile(login, ids)
+    found, asked = {}, []
+    for gid in ids:
+        node = own.get(gid)
+        if node:
+            found[gid] = gist_from_graphql(gid, node)
+        else:
+            asked.append(gid)
+    infos = {gid: gist_info(gid) for gid in asked}
     for owner in {info["owner"] for info in infos.values()}:
         owned_ids = [gid for gid, info in infos.items() if info["owner"] == owner]
-        stars.update(gist_stars(owner, owned_ids))
-    return {f"gist:{gid}": {**info, "stars": stars.get(gid)} for gid, info in infos.items()}
+        stars = gist_stars(owner, owned_ids)
+        for gid in owned_ids:
+            infos[gid]["stars"] = stars[gid]
+    found.update(infos)
+    return {f"gist:{gid}": info for gid, info in found.items()}
 
 
 def commit_count(repo):
@@ -1276,8 +1326,9 @@ DATA = {
         "description": "By featured item. Repository: commits, pushed_at and languages. Gist (by its id): "
                        "owner, updated_at, files (name, language, size), stars and languages; a secret gist stops the run.",
         "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits",
-                "GET /gists/{id}", "GraphQL user.gist.stargazerCount"],
-        "access": "Any token; a private featured repository needs one that can read it. Stars need a token.",
+                "GraphQL user.gist (the profile's gists, one query)", "GET /gists/{id} (other owners' gists)",
+                "GraphQL user.gist.stargazerCount (other owners' gists, one query per owner)"],
+        "access": "Any token; a private featured repository needs one that can read it. Gists need a public one; stars need a token.",
     },
 }
 
@@ -1318,7 +1369,7 @@ def fetch_data(cfg):
         meta, _ = rest(f"/repos/{p['repo']}")
         langs, _ = rest(f"/repos/{p['repo']}/languages")
         projects[p["repo"]] = {"commits": commit_count(p["repo"]), "pushed_at": meta["pushed_at"], "languages": langs}
-    projects.update(featured_gists(cfg["projects"]))
+    projects.update(featured_gists(cfg["projects"], login))
 
     metrics = {
         "repos": len(repos),
@@ -3096,6 +3147,8 @@ def project_title(p, info):
     if ctx.theme == "browser":
         return info["address"]
     repo = info["short"]
+    if "gist" in p and ctx.theme in ("editor", "vim", "notebook"):
+        return repo  # a gist has no repository: its first file, cut, as the title
     return {"terminal": "~/" + repo, "editor": repo + "/README.md", "ide": repo, "vim": repo + "/README.md",
             "notebook": repo + ".ipynb", "sql": f"{ctx.login}@db: {repo}", "git": "git log — " + repo,
             "handheld": repo.upper(), "crt": repo.upper()}.get(ctx.theme, p["title"])
@@ -3111,16 +3164,34 @@ def gist_facts(p, info):
     """The lines of a gist card: its first file, and files, stars and date where a repository has commits."""
     files = info["files"]
     name = files[0]["name"] if files else p["gist"]
-    parts = [ctx.text["gist_one"] if len(files) == 1 else ctx.text["gist_files"].format(n=len(files))]
+    items = [("files", ctx.text["gist_one"] if len(files) == 1 else ctx.text["gist_files"].format(n=len(files)))]
     if info["stars"] is not None:  # None: GitHub did not say; a zero is a real zero
-        parts.append(ctx.text["gist_star_one"] if info["stars"] == 1
-                     else ctx.text["gist_stars"].format(n=info["stars"]))
-    parts.append(fmt_date(info["updated_at"]))
+        items.append(("stars", ctx.text["gist_star_one"] if info["stars"] == 1
+                      else ctx.text["gist_stars"].format(n=info["stars"])))
+    items.append(("date", fmt_date(info["updated_at"])))  # the date is never left out
     owner = info["owner"]
     return {"where": f"gist {p['gist']}", "short": fit(name, 12, 200, mono=True),
             "address": f"gist.github.com/{owner}/{p['gist']}" if owner else f"gist.github.com/{p['gist']}",
             "line": fit(f"gist: {name}", 11.5, CARD_W - 2 * (M + 22), mono=True),
-            "meta": " · ".join(parts), "owner": owner}
+            "meta": " · ".join(text for _, text in items), "meta_items": items, "owner": owner, "is_gist": True}
+
+
+def fitted_meta(info, status):
+    """The line at the right of the footer. Where the status leaves no room, a gist drops its files, then its
+    stars, and keeps its date; a repository line is never changed."""
+    if "meta_items" not in info:
+        return info["meta"]
+    room = CARD_W - 2 * (M + 22) - 16 - text_width(status, 12) - 16  # footer: status, then this line
+    items = list(info["meta_items"])
+
+    def line(kept):
+        return " · ".join(text for _, text in kept)
+
+    for drop in ("files", "stars"):
+        if text_width(line(items), 11.5) <= room:
+            break
+        items = [item for item in items if item[0] != drop]
+    return line(items)
 
 
 def build_project(p, info, layout):
@@ -3144,7 +3215,7 @@ def build_project(p, info, layout):
     body += f'<line x1="{pad}" y1="{sep_y}" x2="{CARD_W - pad}" y2="{sep_y}" class="sep" stroke-width="1"/>'
     body += f'<circle cx="{pad + 4}" cy="{sep_y + 20}" r="4" class="d-{p["kind"]}"/>'
     body += t(pad + 16, sep_y + 24, p["status"], 12, "t1")
-    body += t(CARD_W - pad, sep_y + 24, info["meta"], 11.5, "t2", anchor="end")
+    body += t(CARD_W - pad, sep_y + 24, fitted_meta(info, p["status"]), 11.5, "t2", anchor="end")
     bar_y = h - M - 5
     body += (
         '<g clip-path="url(#fc)">'

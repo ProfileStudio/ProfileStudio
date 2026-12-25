@@ -63,7 +63,7 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   apagado por defecto.
 - **Trabajo seleccionado**: cuatro tarjetas de proyecto con descripción, stack, estado, commits,
   último push y reparto de lenguajes. Un elemento destacado también puede ser un gist público, con sus
-  archivos, estrellas y última actualización (`gist` en lugar de `repo`; idea de github-stats-extended,
+  archivos, estrellas y última actualización (`gist` en lugar de `repo`; idea de [github-stats-extended](https://github.com/stats-organization/github-stats-extended),
   MIT).
 - **Contribuciones destacadas**, apagada por defecto: repositorios públicos de otros dueños con tus
   pull requests fusionados o commits, ordenados por estrellas (`"notable_contributions": true`;

@@ -69,7 +69,7 @@ class FakeGitHub:
     def rest(self, path):
         return self._find("rest", path), {}
 
-    def graphql(self, query, variables):
+    def graphql(self, query, variables, partial=False):
         """A query without a name gets fixture["graphql"]; "query Name" gets fixture["graphql_ops"]["Name"]."""
         self.queries.append((query, dict(variables)))
         named = re.match(r"\s*query\s+(\w+)", query)
