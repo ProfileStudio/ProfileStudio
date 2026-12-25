@@ -76,8 +76,10 @@ themes listed in `THEMES` in `profilestudio/themes.py`; the `theme` key of `prof
 those names, and its schema is generated from that list.
 
 **Official themes** are the ones in `THEMES`. The maintainers review, test and maintain them, and
-they appear in the README and in the snapshot tests. Adding one changes the generator, so it goes
-through a pull request. A proposal must include:
+they appear in the README and in the snapshot tests. Adding one changes the generator, so it is done in
+a pull request. A **theme proposal issue** only describes the idea: no code is needed yet, and the
+maintainers decide whether it is worth building. The points below are what the **pull request** must
+include (not the issue):
 
 1. Its entry in `profilestudio/themes.py`: the name in `THEMES`, its CSS in `STYLES` (with `@AL@` and
    `@AD@` for the accent in light and dark, as the other themes), and its default accent in
@@ -87,8 +89,9 @@ through a pull request. A proposal must include:
    `FIXED_THEMES` (one palette for both), in `tests/snapshots.py`.
 3. The regenerated references, `python -m tests.update_snapshots`, reviewed in the diff.
 4. The generated schema: `python tools/build_schema.py`.
-5. The checks below, and screenshots of a generated profile in light and dark mode (open `preview.html`
-   from the generated folder, with `color_scheme` set to `light` and `dark` in `profile.json`).
+5. The checks below, and, for a visual change, screenshots of a generated profile in light and dark mode
+   (open `preview.html` from the generated folder, with `theme_overrides.color_scheme` set to `light`
+   and then `dark` in `profile.json`).
 6. The README theme count and list in `README.md` and `README.es.md`.
 
 The checks a theme must pass: `python -m unittest` (the snapshot tests check that the theme list is
@@ -97,10 +100,9 @@ layout tests check text widths in cards), and `python tools/build_generator.py -
 
 **Community themes** are not code in this repository. There is no way to load a theme from another
 file, so a look that is not official can only be shared as a `profile.json` configuration: `accent`,
-`theme_overrides` (see `plugin/skills/github-profile/reference/configuration.md`) and `css`. Share those
-in the Discussions "Themes" category, not as pull requests. If a community look deserves to be
-official, open a theme proposal issue with the points above; the maintainers decide whether it is
-added.
+and `theme_overrides` (see `plugin/skills/github-profile/reference/configuration.md`), with its `css`
+key. Share those in Discussions, not as pull requests. If a community look deserves to be official,
+open a theme proposal issue; the maintainers decide whether it is added.
 
 ## Releases and the GitHub Action
 

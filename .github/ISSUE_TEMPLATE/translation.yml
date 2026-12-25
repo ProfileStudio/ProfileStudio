@@ -6,14 +6,13 @@ body:
     attributes:
       value: |
         The card texts are in `profilestudio/strings.py`, currently in English and Spanish. The
-        documentation in `README.es.md` is in Spanish. Tell us which text you want to translate or fix.
-  - type: dropdown
+        documentation in `README.es.md` is in Spanish. Tell us which language and which text you want to
+        translate or fix. If the language is Spanish, use neutral Spanish with tuteo.
+  - type: input
     id: language
     attributes:
       label: Language
-      options:
-        - Spanish (fix or review)
-        - Another language
+      description: The name or the code of the language, for example "Portuguese" or "pt-BR".
     validations:
       required: true
   - type: dropdown
@@ -38,5 +37,5 @@ body:
     attributes:
       label: Before you submit
       options:
-        - label: I checked that the translation uses neutral Spanish with tuteo, if it is in Spanish.
+        - label: I checked the translation against the English text it replaces.
           required: true
