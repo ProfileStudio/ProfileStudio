@@ -24,6 +24,7 @@ it). Never edit it by hand.
 | `github.py` | Token, API calls, and `fetch_data()` with `DATA`, which describes what it returns |
 | `schema.py`, `validate.py`, `hints.py` | The JSON Schema of `profile.json`, the check of the file against it, and "Did you mean" |
 | `drawing.py`, `window.py`, `langs.py` | Shared drawing: text, chips, bars; window and headings of each theme; language colors |
+| `preview_markdown.py` | The Markdown of `extra_sections` as HTML, for `preview.html` only |
 | `banner.py`, `typed.py` | The band of `header_style` and the footer: colors, shapes, contrast; the typed line |
 | `themes.py`, `styles.py` | CSS and accents of the themes; custom colors |
 | `state.py` | `ctx`, the values of the current run: `ctx.theme`, `ctx.text`, `ctx.login`... |
@@ -116,6 +117,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_schema.py` | The published schema and the validator agree; every error in one run; suggestions |
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |
 | `tests/test_bundle.py` | `generate.py` matches `profilestudio/` and works alone; what the build rejects; card metadata |
+| `tests/test_import_readme.py` | What `scripts/import_readme.py` takes from invented READMEs, what it keeps, and untrusted input |
 | `tests/test_refresh.py` | What the GitHub Action commits and pushes, against temporary git repositories |
 | `tests/test_gists.py` | Gists in Selected work: repositories and gists together, files, stars left out or zero, secret and missing gists, invalid items, long and HTML names |
 

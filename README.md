@@ -96,7 +96,10 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
 
 Then just say **"set up my GitHub profile"**. The agent:
 
-1. Checks `gh`, Python and git, and reads your public GitHub data.
+1. Checks `gh`, Python and git, and reads your public GitHub data. If you already have a
+   hand-written profile README, it imports it: links and technologies become cards, and the rest is
+   kept as it was, so nothing is lost ([idea](https://github.com/maurodesouza/profile-readme-generator)
+   from maurodesouza's profile-readme-generator, MIT).
 2. Asks for a theme (13, including Linux distro variants) and a setup mode, like an installer:
    - **Quick**: one more question (do you have an image or GIF for the header?). The agent picks
      your projects, stats and texts from your GitHub data and shows you a preview.
@@ -268,6 +271,7 @@ plugin/skills/github-profile/
 ├── scripts/generate.py                  generator (standard library only), built from profilestudio/
 ├── scripts/frames.py                    GIF → animated sprite sheet (Pillow)
 ├── scripts/cutout.py                    removes a dark background (Pillow + numpy)
+├── scripts/import_readme.py             proposes profile.json keys from a hand-written README
 ├── templates/                           profile.example.json, workflows, .gitignore
 └── reference/                           configuration, lessons, style screenshots
 action.yml, action/                      the refresh GitHub Action

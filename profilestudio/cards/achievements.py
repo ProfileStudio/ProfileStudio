@@ -2,7 +2,7 @@
 
 Off by default. The idea comes from github-profile-trophy and the achievements plugin of metrics (both
 MIT); the artwork, the thresholds and the names are original.
-See openspec/changes/add-achievements-card/design.md.
+See openspec/changes/archive/2026-12-24-add-achievements-card/design.md.
 """
 import math
 

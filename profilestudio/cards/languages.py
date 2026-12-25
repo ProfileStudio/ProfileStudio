@@ -1,7 +1,7 @@
 """Language stack: the languages of the public repositories, weighted by code.
 
 "languages_layout" draws the same figures as bars, in two columns or as a donut. The idea of offering
-layouts comes from github-readme-stats (MIT). See openspec/changes/add-language-layouts/design.md.
+layouts comes from github-readme-stats (MIT). See openspec/changes/archive/2026-12-24-add-language-layouts/design.md.
 """
 import math
 
