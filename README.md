@@ -63,6 +63,10 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
   streak ever. Set `timezone` (`America/Santiago` or `-03:00`) so "today" is your day, and
   `streak_skip_days` for rest days that do not break a streak. Ideas from
   [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
+- **Coding habits**, off by default: your commits by hour and weekday in your `timezone`, and the
+  main languages of those repositories, from your public repositories (`"coding_habits": true`;
+  [details](plugin/skills/github-profile/reference/configuration.md#coding-habits)). It shows when
+  you usually work. Idea from the `habits` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
 - **Accessibility**: a quality report after every run (contrast, alt text, image size, reduced
   motion) and a color-blind friendly heatmap.
 - English or Spanish, `README.md` generated from one `profile.json`, and an optional weekly

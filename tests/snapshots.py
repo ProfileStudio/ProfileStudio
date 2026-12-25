@@ -99,6 +99,8 @@ def _scenarios():
     variant("notable", changes={"notable_contributions": True})
     variant("notable-es-classic", "classic", changes={
         "notable_contributions": {"max": 2, "exclude": ["Sample-Labs"]}, "lang": "es"})
+    variant("habits", changes={"coding_habits": True, "timezone": "-03:00"})
+    variant("habits-es-classic", "classic", changes={"coding_habits": True, "timezone": "-03:00", "lang": "es"})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

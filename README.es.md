@@ -65,6 +65,12 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   racha histórica. Con `timezone` (`America/Santiago` o `-03:00`), "hoy" es tu día; con
   `streak_skip_days` eliges días de descanso que no cortan la racha. Ideas de
   [github-readme-streak-stats](https://github.com/DenverCoder1/github-readme-streak-stats) (MIT).
+- **Hábitos de programación**, apagada por defecto: tus commits por hora y día de la semana en tu
+  `timezone`, y los lenguajes principales de esos repositorios, a partir de tus repositorios
+  públicos (`"coding_habits": true`;
+  [detalles, en inglés](plugin/skills/github-profile/reference/configuration.md#coding-habits)).
+  Muestra a qué horas sueles trabajar. Idea del plugin `habits` de
+  [metrics](https://github.com/lowlighter/metrics) (MIT).
 - **Accesibilidad**: un informe de calidad tras cada ejecución (contraste, texto alternativo, peso
   de las imágenes, movimiento reducido) y un mapa de actividad apto para daltonismo.
 - Inglés o español, `README.md` generado desde un solo `profile.json` y una actualización semanal
