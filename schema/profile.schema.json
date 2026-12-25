@@ -670,6 +670,16 @@
         }
       }
     },
+    "languages_layout": {
+      "type": "string",
+      "enum": [
+        "bars",
+        "compact",
+        "donut"
+      ],
+      "default": "bars",
+      "description": "Drawing of the language card: \"bars\", \"compact\" (two columns) or \"donut\" (with a legend; the languages after the first six are one slice)."
+    },
     "languages_ignore": {
       "type": "array",
       "items": {

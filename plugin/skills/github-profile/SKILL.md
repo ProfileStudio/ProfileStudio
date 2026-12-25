@@ -137,6 +137,11 @@ offset (`-03:00`, needs nothing). Without an answer leave the default, `UTC`. Ad
 `"streak_skip_days"` (for example `["saturday", "sunday"]`) only when they want rest days that do
 not break a streak.
 
+**Language card.** `languages_layout` changes how the language stack is drawn, not its figures:
+`bars` (default), `compact` (two columns, a shorter card) or `donut` (ring with legend). Do not ask
+about it: set it when they ask for a smaller card, a donut or pie chart, or another look for the
+languages, and show the preview.
+
 **Color blindness.** When they ask for an accessible or color-blind friendly profile, or say they
 cannot tell the colors of the activity map apart, set `"heatmap_palette": "colorblind"`: it replaces
 the map's colors in every theme, the accent included.
