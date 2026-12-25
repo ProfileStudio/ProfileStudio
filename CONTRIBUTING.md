@@ -117,6 +117,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |
 | `tests/test_bundle.py` | `generate.py` matches `profilestudio/` and works alone; what the build rejects; card metadata |
 | `tests/test_refresh.py` | What the GitHub Action commits and pushes, against temporary git repositories |
+| `tests/test_gists.py` | Gists in Selected work: repositories and gists together, files, stars left out or zero, secret and missing gists, invalid items, long and HTML names |
 
 An **expected failure** is a known bug of the generator, explained in the test's docstring. When you
 fix one, the run reports "unexpected success": remove the decorator (and, for a layout bug, its

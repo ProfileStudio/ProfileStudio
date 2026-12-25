@@ -67,6 +67,65 @@ def optional_request(call, *args):
         return None
 
 
+def project_key(p):
+    """Where fetch_data() files a featured item: its repository, or "gist:" and the id of its gist."""
+    return f"gist:{p['gist']}" if "gist" in p else p["repo"]
+
+
+def gist_info(gist_id):
+    """A public gist's owner, dates, files and languages. Stars come from featured_gists()."""
+    try:
+        meta, _ = rest(f"/gists/{gist_id}")
+    except SystemExit as error:
+        if str(error.code).startswith("Error 404"):
+            sys.exit(f"projects: the gist {gist_id} does not exist, or the token cannot see it.")
+        raise
+    if not meta["public"]:  # showing a secret gist would publish its link
+        sys.exit(f"projects: the gist {gist_id} is secret. Only public gists can be featured.")
+    files = [{"name": f["filename"], "language": f.get("language"), "size": f.get("size") or 0}
+             for f in meta["files"].values()]
+    languages = {}
+    for f in files:  # a file without a language counts for the gist, not for the bar
+        if f["language"]:
+            languages[f["language"]] = languages.get(f["language"], 0) + f["size"]
+    owner = (meta.get("owner") or {}).get("login")
+    return {"owner": owner, "updated_at": meta["updated_at"], "files": files, "languages": languages}
+
+
+def gist_stars(owner, gist_ids):
+    """{gist id: stargazerCount}: one GraphQL query for all the gists of one owner. None where GitHub does not say."""
+    stars = {gid: None for gid in gist_ids}
+    if owner is None:  # an anonymous gist has no owner to ask
+        print("  note: stars of an anonymous gist left out")
+        return stars
+    fields = " ".join(f"g{i}: gist(name: {json.dumps(gid)}) {{ stargazerCount }}" for i, gid in enumerate(gist_ids))
+    query = f"query GistStars($login: String!) {{ user(login: $login) {{ {fields} }} }}"
+    try:
+        found = graphql(query, {"login": owner})
+    except (SystemExit, OSError) as error:  # graphql() stops the run with SystemExit
+        print(f"  note: stars of the gists left out: {str(error)[:200]}")
+        return stars
+    user = (found or {}).get("user") or {}
+    for i, gid in enumerate(gist_ids):
+        node = user.get(f"g{i}")
+        if node and isinstance(node.get("stargazerCount"), int):
+            stars[gid] = node["stargazerCount"]
+    return stars
+
+
+def featured_gists(projects):
+    """{project_key: data} of the gists among the featured items; no request when there are none."""
+    ids = [p["gist"] for p in projects if "gist" in p]
+    if not ids:
+        return {}
+    infos = {gid: gist_info(gid) for gid in dict.fromkeys(ids)}
+    stars = {}
+    for owner in {info["owner"] for info in infos.values()}:
+        owned_ids = [gid for gid, info in infos.items() if info["owner"] == owner]
+        stars.update(gist_stars(owner, owned_ids))
+    return {f"gist:{gid}": {**info, "stars": stars.get(gid)} for gid, info in infos.items()}
+
+
 def commit_count(repo):
     body, headers = rest(f"/repos/{repo}/commits?per_page=1")
     m = re.search(r'[?&]page=(\d+)>; rel="last"', headers.get("Link", ""))
@@ -342,9 +401,11 @@ DATA = {
         "access": "Any token; a private featured repository needs one that can read it.",
     },
     "projects": {
-        "description": "By featured repository: commits, pushed_at and languages.",
-        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits"],
-        "access": "Any token; a private featured repository needs one that can read it.",
+        "description": "By featured item. Repository: commits, pushed_at and languages. Gist (by its id): "
+                       "owner, updated_at, files (name, language, size), stars and languages; a secret gist stops the run.",
+        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits",
+                "GET /gists/{id}", "GraphQL user.gist.stargazerCount"],
+        "access": "Any token; a private featured repository needs one that can read it. Stars need a token.",
     },
 }
 
@@ -369,7 +430,7 @@ def fetch_data(cfg):
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     public = [r for r in owned if not r.get("private")]
-    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
+    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"] if "repo" in p}
 
     languages, by_repo = {}, {}
     for repo in sorted(repos):
@@ -380,9 +441,12 @@ def fetch_data(cfg):
 
     projects = {}
     for p in cfg["projects"]:
+        if "repo" not in p:
+            continue
         meta, _ = rest(f"/repos/{p['repo']}")
         langs, _ = rest(f"/repos/{p['repo']}/languages")
         projects[p["repo"]] = {"commits": commit_count(p["repo"]), "pushed_at": meta["pushed_at"], "languages": langs}
+    projects.update(featured_gists(cfg["projects"]))
 
     metrics = {
         "repos": len(repos),

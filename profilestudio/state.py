@@ -19,4 +19,5 @@ ctx = SimpleNamespace(
     host="github",     # host in the terminal title bar; a distro accent sets its own
     text={},           # STRINGS of the chosen language
     lang_rank={},      # language -> position in the language stack, for the fixed-palette themes
+    gist_owners={},    # gist id -> owner login, filled by the Selected work card for the README links
 )

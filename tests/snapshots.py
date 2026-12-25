@@ -119,6 +119,19 @@ def _scenarios():
     variant("languages-donut", changes={"languages_layout": "donut"})
     variant("languages-donut-macos", "macos", changes={"languages_layout": "donut"})
     variant("languages-donut-handheld", "handheld", changes={"languages_layout": "donut"})
+    # a repository and a gist of the same owner, in the order of the README; the gist answers are in the fixture
+    repos = support.load_fixture("small")["config"]["projects"]
+    gists = [
+        {"gist": "5f2c9a1e0b7d4c3a8e6f1d2b9c0a4e71", "title": "Retry helper", "label": "GIST",
+         "desc": "A small retry decorator with backoff and a test file, written as a gist.",
+         "stack": ["Python", "Backoff"], "status": "Public gist", "kind": "proto"},
+        {"gist": "a1b2c3d4e5f60718293a4b5c6d7e8f90", "title": "Cheat sheet", "label": "NOTES",
+         "desc": "Notes with a long file name, and a file the bar does not count.",
+         "stack": ["Markdown"], "status": "Reference", "kind": "prod"},
+    ]
+    featured = [repos[0], gists[0], repos[1], gists[1]]
+    variant("gists", changes={"projects": featured})
+    variant("gists-classic-es", "classic", changes={"projects": featured, "lang": "es"})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

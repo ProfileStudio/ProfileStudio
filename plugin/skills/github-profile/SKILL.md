@@ -261,7 +261,8 @@ Ask these when they chose custom, or switched to it from the quick preview.
 ### Round 2: content (one AskUserQuestion call, after drafting from step 2)
 
 1. **Featured work**: "Keep these 4: A, B, C, D (Recommended)" / "Let me swap some". On a swap,
-   list up to 4 alternatives with one-line reasons.
+   list up to 4 alternatives with one-line reasons. A featured item can also be a public gist: give
+   its `gist` id instead of `repo` (see `reference/configuration.md`).
 2. **Signal tiles**: the four strongest in their data (see "Choosing the tiles"), with their
    numbers. Offer one alternative set.
 3. **Existing README content** (only if step 2 found something worth keeping, such as a widget or a

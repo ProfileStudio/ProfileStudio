@@ -58,6 +58,7 @@ ctx = SimpleNamespace(
     host="github",     # host in the terminal title bar; a distro accent sets its own
     text={},           # STRINGS of the chosen language
     lang_rank={},      # language -> position in the language stack, for the fixed-palette themes
+    gist_owners={},    # gist id -> owner login, filled by the Selected work card for the README links
 )
 
 
@@ -128,6 +129,7 @@ STRINGS = {
         "notable_sub": "Public repositories of others, by stars", "notable_cmd": "oss --contributions",
         "notable_pr": "{n} merged PR", "notable_prs": "{n} merged PRs", "notable_commits": "commits",
         "notable_more": "{n} more",
+        "gist_one": "1 file", "gist_files": "{n} files", "gist_star_one": "1 star", "gist_stars": "{n} stars",
         "h_habits": "Habits", "hab_title": "Coding habits",
         "hab_sub": "{n} recent commits in public repos, last 12 months", "hab_cmd": "git log --date=local",
         "hab_hours": "Commits by hour of day", "hab_days": "Commits by day of week",
@@ -172,6 +174,7 @@ STRINGS = {
         "notable_sub": "Repositorios públicos de otros, por estrellas", "notable_cmd": "oss --contributions",
         "notable_pr": "{n} PR fusionado", "notable_prs": "{n} PR fusionados", "notable_commits": "commits",
         "notable_more": "{n} más",
+        "gist_one": "1 archivo", "gist_files": "{n} archivos", "gist_star_one": "1 estrella", "gist_stars": "{n} estrellas",
         "h_habits": "Hábitos", "hab_title": "Hábitos de programación",
         "hab_sub": "{n} commits recientes en repos públicos, últimos 12 meses", "hab_cmd": "git log --date=local",
         "hab_hours": "Commits por hora del día", "hab_days": "Commits por día de la semana",
@@ -936,6 +939,65 @@ def optional_request(call, *args):
         return None
 
 
+def project_key(p):
+    """Where fetch_data() files a featured item: its repository, or "gist:" and the id of its gist."""
+    return f"gist:{p['gist']}" if "gist" in p else p["repo"]
+
+
+def gist_info(gist_id):
+    """A public gist's owner, dates, files and languages. Stars come from featured_gists()."""
+    try:
+        meta, _ = rest(f"/gists/{gist_id}")
+    except SystemExit as error:
+        if str(error.code).startswith("Error 404"):
+            sys.exit(f"projects: the gist {gist_id} does not exist, or the token cannot see it.")
+        raise
+    if not meta["public"]:  # showing a secret gist would publish its link
+        sys.exit(f"projects: the gist {gist_id} is secret. Only public gists can be featured.")
+    files = [{"name": f["filename"], "language": f.get("language"), "size": f.get("size") or 0}
+             for f in meta["files"].values()]
+    languages = {}
+    for f in files:  # a file without a language counts for the gist, not for the bar
+        if f["language"]:
+            languages[f["language"]] = languages.get(f["language"], 0) + f["size"]
+    owner = (meta.get("owner") or {}).get("login")
+    return {"owner": owner, "updated_at": meta["updated_at"], "files": files, "languages": languages}
+
+
+def gist_stars(owner, gist_ids):
+    """{gist id: stargazerCount}: one GraphQL query for all the gists of one owner. None where GitHub does not say."""
+    stars = {gid: None for gid in gist_ids}
+    if owner is None:  # an anonymous gist has no owner to ask
+        print("  note: stars of an anonymous gist left out")
+        return stars
+    fields = " ".join(f"g{i}: gist(name: {json.dumps(gid)}) {{ stargazerCount }}" for i, gid in enumerate(gist_ids))
+    query = f"query GistStars($login: String!) {{ user(login: $login) {{ {fields} }} }}"
+    try:
+        found = graphql(query, {"login": owner})
+    except (SystemExit, OSError) as error:  # graphql() stops the run with SystemExit
+        print(f"  note: stars of the gists left out: {str(error)[:200]}")
+        return stars
+    user = (found or {}).get("user") or {}
+    for i, gid in enumerate(gist_ids):
+        node = user.get(f"g{i}")
+        if node and isinstance(node.get("stargazerCount"), int):
+            stars[gid] = node["stargazerCount"]
+    return stars
+
+
+def featured_gists(projects):
+    """{project_key: data} of the gists among the featured items; no request when there are none."""
+    ids = [p["gist"] for p in projects if "gist" in p]
+    if not ids:
+        return {}
+    infos = {gid: gist_info(gid) for gid in dict.fromkeys(ids)}
+    stars = {}
+    for owner in {info["owner"] for info in infos.values()}:
+        owned_ids = [gid for gid, info in infos.items() if info["owner"] == owner]
+        stars.update(gist_stars(owner, owned_ids))
+    return {f"gist:{gid}": {**info, "stars": stars.get(gid)} for gid, info in infos.items()}
+
+
 def commit_count(repo):
     body, headers = rest(f"/repos/{repo}/commits?per_page=1")
     m = re.search(r'[?&]page=(\d+)>; rel="last"', headers.get("Link", ""))
@@ -1211,9 +1273,11 @@ DATA = {
         "access": "Any token; a private featured repository needs one that can read it.",
     },
     "projects": {
-        "description": "By featured repository: commits, pushed_at and languages.",
-        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits"],
-        "access": "Any token; a private featured repository needs one that can read it.",
+        "description": "By featured item. Repository: commits, pushed_at and languages. Gist (by its id): "
+                       "owner, updated_at, files (name, language, size), stars and languages; a secret gist stops the run.",
+        "api": ["GET /repos/{repo}", "GET /repos/{repo}/languages", "GET /repos/{repo}/commits",
+                "GET /gists/{id}", "GraphQL user.gist.stargazerCount"],
+        "access": "Any token; a private featured repository needs one that can read it. Stars need a token.",
     },
 }
 
@@ -1238,7 +1302,7 @@ def fetch_data(cfg):
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
     public = [r for r in owned if not r.get("private")]
-    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
+    repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"] if "repo" in p}
 
     languages, by_repo = {}, {}
     for repo in sorted(repos):
@@ -1249,9 +1313,12 @@ def fetch_data(cfg):
 
     projects = {}
     for p in cfg["projects"]:
+        if "repo" not in p:
+            continue
         meta, _ = rest(f"/repos/{p['repo']}")
         langs, _ = rest(f"/repos/{p['repo']}/languages")
         projects[p["repo"]] = {"commits": commit_count(p["repo"]), "pushed_at": meta["pushed_at"], "languages": langs}
+    projects.update(featured_gists(cfg["projects"]))
 
     metrics = {
         "repos": len(repos),
@@ -3008,7 +3075,7 @@ SIGNAL_CARD = Card(
 
 
 # ───────────────────────── profilestudio/cards/projects.py ─────────────────────────
-# Selected work: one narrow card per featured project, drawn in pairs.
+# Selected work: one narrow card per featured project, drawn in pairs. A featured item is a repository or a gist.
 
 OY = BAR - 4  # vertical offset of the content: room for the title bar
 
@@ -3025,23 +3092,45 @@ def card_height(max_lines, max_rows):
     return sep_y + 24 + 12 + 6 + M + 4
 
 
-def project_title(p):
+def project_title(p, info):
     if ctx.theme == "browser":
-        return "github.com/" + p["repo"]
-    repo = p["repo"].split("/")[1]
+        return info["address"]
+    repo = info["short"]
     return {"terminal": "~/" + repo, "editor": repo + "/README.md", "ide": repo, "vim": repo + "/README.md",
             "notebook": repo + ".ipynb", "sql": f"{ctx.login}@db: {repo}", "git": "git log — " + repo,
             "handheld": repo.upper(), "crt": repo.upper()}.get(ctx.theme, p["title"])
+
+
+def repo_facts(p, info):
+    repo = p["repo"]
+    return {"where": repo, "address": "github.com/" + repo, "short": repo.split("/")[1], "line": repo,
+            "meta": f"{info['commits']} commits · {fmt_date(info['pushed_at'])}", "owner": None}
+
+
+def gist_facts(p, info):
+    """The lines of a gist card: its first file, and files, stars and date where a repository has commits."""
+    files = info["files"]
+    name = files[0]["name"] if files else p["gist"]
+    parts = [ctx.text["gist_one"] if len(files) == 1 else ctx.text["gist_files"].format(n=len(files))]
+    if info["stars"] is not None:  # None: GitHub did not say; a zero is a real zero
+        parts.append(ctx.text["gist_star_one"] if info["stars"] == 1
+                     else ctx.text["gist_stars"].format(n=info["stars"]))
+    parts.append(fmt_date(info["updated_at"]))
+    owner = info["owner"]
+    return {"where": f"gist {p['gist']}", "short": fit(name, 12, 200, mono=True),
+            "address": f"gist.github.com/{owner}/{p['gist']}" if owner else f"gist.github.com/{p['gist']}",
+            "line": fit(f"gist: {name}", 11.5, CARD_W - 2 * (M + 22), mono=True),
+            "meta": " · ".join(parts), "owner": owner}
 
 
 def build_project(p, info, layout):
     desc_lines, chips, max_lines, chip_rows, h = layout
     pad = M + 22
     y0 = M + OY
-    defs, body = shell(CARD_W, h, title=project_title(p))
+    defs, body = shell(CARD_W, h, title=project_title(p, info))
     body += t(pad, y0 + 32, p["label"], 10.5, "ac", "700", extra='letter-spacing="1.2"')
     body += t(pad, y0 + 60, p["title"], 19, "fn" if codey() else "t1", "700", mono=mono())
-    body += t(pad, y0 + 79, p["repo"], 11.5, "t2", mono=True)
+    body += t(pad, y0 + 79, info["line"], 11.5, "t2", mono=True)
     if info["bar"]:
         top_lang, _, w = info["bar"][0]
         body += donut(CARD_W - pad - 22, y0 + 46, 20, w / (CARD_W - 2 * M), lang_color(top_lang))
@@ -3055,8 +3144,7 @@ def build_project(p, info, layout):
     body += f'<line x1="{pad}" y1="{sep_y}" x2="{CARD_W - pad}" y2="{sep_y}" class="sep" stroke-width="1"/>'
     body += f'<circle cx="{pad + 4}" cy="{sep_y + 20}" r="4" class="d-{p["kind"]}"/>'
     body += t(pad + 16, sep_y + 24, p["status"], 12, "t1")
-    meta = f"{info['commits']} commits · {fmt_date(info['pushed_at'])}"
-    body += t(CARD_W - pad, sep_y + 24, meta, 11.5, "t2", anchor="end")
+    body += t(CARD_W - pad, sep_y + 24, info["meta"], 11.5, "t2", anchor="end")
     bar_y = h - M - 5
     body += (
         '<g clip-path="url(#fc)">'
@@ -3066,7 +3154,7 @@ def build_project(p, info, layout):
         )
         + "</g>"
     )
-    title = f"{p['title']} ({p['repo']}): {p['desc']} Stack: {', '.join(p['stack'])}."
+    title = f"{p['title']} ({info['where']}): {p['desc']} Stack: {', '.join(p['stack'])}."
     return svg(CARD_W, h, title, body, defs)
 
 
@@ -3074,31 +3162,57 @@ def build_projects(cfg, projects):
     infos, layouts = {}, {}
     inner = CARD_W - 2 * (M + 22)
     for p in cfg["projects"]:
-        info = projects[p["repo"]]
+        key = project_key(p)
+        info = projects[key]
         x, bar_segs = M, []
         for name, frac in lang_segments(info["languages"], cfg["languages_ignore"]):
             w = (CARD_W - 2 * M) * frac
             bar_segs.append((name, x, w))
             x += w
-        infos[p["repo"]] = {"commits": info["commits"], "pushed_at": info["pushed_at"], "bar": bar_segs}
-        layouts[p["repo"]] = project_layout(p, inner)
+        facts = repo_facts(p, info) if "repo" in p else gist_facts(p, info)
+        if "gist" in p:
+            ctx.gist_owners[p["gist"]] = facts["owner"]  # the README links to the owner's gist
+        infos[key] = {**facts, "bar": bar_segs}
+        layouts[key] = project_layout(p, inner)
     max_lines = max(len(l[0]) for l in layouts.values())  # every card gets the height of the tallest
     max_rows = max(l[2] for l in layouts.values())
     card_h = card_height(max_lines, max_rows)
 
     files = {}
     for i, p in enumerate(cfg["projects"], 1):
-        desc, chips, _ = layouts[p["repo"]]
-        files[f"project-{i}.svg"] = build_project(p, infos[p["repo"]], (desc, chips, max_lines, max_rows, card_h))
+        key = project_key(p)
+        desc, chips, _ = layouts[key]
+        files[f"project-{i}.svg"] = build_project(p, infos[key], (desc, chips, max_lines, max_rows, card_h))
     return files
+
+
+def project_link(p):
+    if "repo" in p:
+        return f"https://github.com/{p['repo']}"
+    owner = ctx.gist_owners.get(p["gist"])
+    return f"https://gist.github.com/{owner}/{p['gist']}" if owner else f"https://gist.github.com/{p['gist']}"
 
 
 def projects_readme(cfg):
     out = []
     for i, p in enumerate(cfg["projects"], 1):
         picture = image(f"project-{i}.svg", f"{p['title']}: {p['desc']}", width="49.5%")
-        out.append(f'<a href="https://github.com/{p["repo"]}">{picture}</a>')
+        out.append(f'<a href="{project_link(p)}">{picture}</a>')
     return out
+
+
+def project_errors(cfg):
+    """A featured item is a repository (repo) or a gist (gist), never both and never neither."""
+    projects = cfg.get("projects")
+    if not isinstance(projects, list):
+        return
+    for i, p in enumerate(projects):
+        if not isinstance(p, dict):
+            continue
+        if "repo" in p and "gist" in p:
+            yield f"projects[{i}].gist", f"projects[{i}]: use either repo or gist, not both."
+        elif "repo" not in p and "gist" not in p:
+            yield f"projects[{i}].repo", f"projects[{i}]: give a repo (owner/name) or a gist id."
 
 
 PROJECTS_CARD = Card(
@@ -3108,15 +3222,20 @@ PROJECTS_CARD = Card(
     readme=projects_readme,
     section="h_work",
     data=("projects",),
+    check=project_errors,
     options={
         "projects": {
-            "type": "array", "minItems": 1, "description": "Featured repositories, best with exactly 4.",
+            "type": "array", "minItems": 1,
+            "description": "Featured repositories and gists, best with exactly 4. Each item has repo or gist.",
             "items": {
                 "type": "object",
-                "required": ["repo", "title", "label", "desc", "stack", "status", "kind"],
+                "required": ["title", "label", "desc", "stack", "status", "kind"],
                 "properties": {
                     "repo": {"type": "string", "pattern": "^[^/]+/[^/]+$",
-                             "description": "owner/name; may belong to an organization."},
+                             "description": "owner/name; may belong to an organization. Instead of gist."},
+                    "gist": {"type": "string", "pattern": "^[0-9a-fA-F]+$",
+                             "description": "Id of a public gist, as in gist.github.com/<owner>/<id>. "
+                                            "Instead of repo."},
                     "title": {"type": "string", "description": "Display name."},
                     "label": {"type": "string", "description": "Small caps line above the title."},
                     "desc": {"type": "string", "description": "About 150 characters."},
