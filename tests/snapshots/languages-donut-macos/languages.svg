@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="310" viewBox="0 0 840 310" role="img" aria-label="Language stack: Python 62%, Go 21%, HTML 11%, CSS 5%, Shell 2%"><title>Language stack: Python 62%, Go 21%, HTML 11%, CSS 5%, Shell 2%</title><style>
+.f{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+.m{font-family:"SF Mono",ui-monospace,Menlo,Monaco,Consolas,monospace}
+.frame{fill:#ffffff;stroke:#d1d1d6}.bar{fill:#ececec}
+.tile{fill:#f5f5f7;stroke:#e5e5ea}.chip{fill:#f2f2f7;stroke:#e5e5ea}.pill{fill:none;stroke:#007aff}
+.track{fill:#e5e5ea}.trk{stroke:#e5e5ea}
+.t1{fill:#1d1d1f}.t2{fill:#6e6e73}.ac{fill:#007aff}
+.c-blue{fill:#007aff}.c-cyan{fill:#0071a4}.c-purple{fill:#af52de}.c-green{fill:#248a3d}
+.sep{stroke:#e5e5ea}.d-prod{fill:#248a3d}.d-proto{fill:#c93400}
+.k1{fill:#ff5f57}.k2{fill:#febc2e}.k3{fill:#28c840}
+.h0{fill:#ebebf0}.h1,.h2,.h3,.h4{fill:#007aff}.h1{fill-opacity:.3}.h2{fill-opacity:.55}.h3{fill-opacity:.8}
+@media (prefers-color-scheme:dark){
+.frame{fill:#1e1e1e;stroke:#3a3a3c}.bar{fill:#2c2c2e}
+.tile{fill:#2c2c2e;stroke:#3a3a3c}.chip{fill:#2c2c2e;stroke:#3a3a3c}.pill{stroke:#0a84ff}
+.track{fill:#3a3a3c}.trk{stroke:#3a3a3c}
+.t1{fill:#f5f5f7}.t2{fill:#98989d}.ac{fill:#0a84ff}
+.c-blue{fill:#0a84ff}.c-cyan{fill:#64d2ff}.c-purple{fill:#bf5af2}.c-green{fill:#30d158}
+.sep{stroke:#3a3a3c}.d-prod{fill:#30d158}.d-proto{fill:#ff9f0a}
+.h0{fill:#2c2c2e}.h1,.h2,.h3,.h4{fill:#0a84ff}}
+</style><defs><clipPath id="fc"><rect x="6" y="6" width="828" height="298" rx="10"/></clipPath></defs><rect x="6.5" y="6.5" width="827" height="297" rx="10" class="frame" stroke-width="1"/><g clip-path="url(#fc)"><rect x="6" y="6" width="828" height="28" class="bar"/></g><line x1="6" y1="34.5" x2="834" y2="34.5" class="sep" stroke-width="1"/><circle cx="24" cy="20" r="5" class="k1"/><circle cx="40" cy="20" r="5" class="k2"/><circle cx="56" cy="20" r="5" class="k3"/><text x="420" y="24" font-size="12" class="f t2" font-weight="600" text-anchor="middle" >Language stack</text><text x="46" y="60" font-size="22" class="f t1" font-weight="700" >Language stack</text><text x="46" y="82" font-size="12.5" class="f t2" font-weight="600" >Weighted by code in public repos</text><path d="M137.07 110.01A82 82 0 1 1 82.43 254.08L104.64 228.34A48 48 0 1 0 136.63 144.00Z" fill="#3572A5"/><path d="M80.83 252.66A82 82 0 0 1 63.25 154.17L93.41 169.85A48 48 0 0 0 103.70 227.51Z" fill="#00ADD8"/><path d="M64.26 152.28A82 82 0 0 1 102.41 117.20L116.34 148.21A48 48 0 0 0 94.01 168.75Z" fill="#e34c26"/><path d="M104.38 116.34A82 82 0 0 1 125.81 110.64L130.03 144.37A48 48 0 0 0 117.49 147.71Z" fill="#7b5ea7"/><path d="M127.94 110.40A82 82 0 0 1 134.93 110.01L135.37 144.00A48 48 0 0 0 131.28 144.23Z" fill="#89e051"/><text x="136" y="194" font-size="20" class="f t1" font-weight="700" text-anchor="middle" >62%</text><text x="136" y="212" font-size="11" class="f t2" text-anchor="middle" >Python</text><circle cx="280" cy="141" r="5" fill="#3572A5"/><text x="296" y="145" font-size="13.5" class="f t1" font-weight="700" >Python</text><text x="794" y="145" font-size="13.5" class="f t1" font-weight="700" text-anchor="end" >62%</text><circle cx="280" cy="167" r="5" fill="#00ADD8"/><text x="296" y="171" font-size="13.5" class="f t1" font-weight="700" >Go</text><text x="794" y="171" font-size="13.5" class="f t1" font-weight="700" text-anchor="end" >21%</text><circle cx="280" cy="193" r="5" fill="#e34c26"/><text x="296" y="197" font-size="13.5" class="f t1" font-weight="700" >HTML</text><text x="794" y="197" font-size="13.5" class="f t1" font-weight="700" text-anchor="end" >11%</text><circle cx="280" cy="219" r="5" fill="#7b5ea7"/><text x="296" y="223" font-size="13.5" class="f t1" font-weight="700" >CSS</text><text x="794" y="223" font-size="13.5" class="f t1" font-weight="700" text-anchor="end" >5%</text><circle cx="280" cy="245" r="5" fill="#89e051"/><text x="296" y="249" font-size="13.5" class="f t1" font-weight="700" >Shell</text><text x="794" y="249" font-size="13.5" class="f t1" font-weight="700" text-anchor="end" >2%</text></svg>

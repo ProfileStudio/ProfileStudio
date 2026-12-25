@@ -401,9 +401,24 @@ the thresholds are original.
 
 | Key | Notes |
 |---|---|
+| `languages_layout` | Drawing of the stack card: `"bars"` (default), `"compact"` or `"donut"`. See below. |
 | `languages_ignore` | Languages left out of the stack card, e.g. `["HTML", "CSS"]`. The card says which. |
 | `toolkit` | List of `{ "label": "Backend", "items": ["Django", "FastAPI"] }` groups, 4 to 6 groups. |
 | `toolkit_icons` | Logo before each tool. `true` (default): in the color of the text. `"brand"`: in the brand color. `false`: text only. |
+
+**Language card layouts.** The three draw the same figures: the six largest languages, weighted by
+bytes of code, each with its name and share as text.
+
+- `bars`: one bar per language.
+- `compact`: two columns, read down the left one first. A shorter card.
+- `donut`: a ring with a legend in the same order, clockwise from the top. When there are more than
+  six languages, the rest are one slice called "Other", so the ring is the whole. Block themes draw
+  the ring in blocks and `handheld` and `crt` in pixels; a very small language still gets a visible
+  slice, and its legend says its real share.
+
+In `compact` and `donut`, a share under 0.5% reads `<1%` and one over 99.5% with others reads `>99%`.
+The idea of offering layouts comes from
+[github-readme-stats](https://github.com/anuraghazra/github-readme-stats) (MIT).
 
 **Logos** come from [simple-icons](https://github.com/simple-icons/simple-icons) 16.41.0 (CC0-1.0).
 They are trademarks of their owners: showing one does not imply endorsement.

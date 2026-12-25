@@ -114,6 +114,11 @@ def _scenarios():
         "portrait_width": 240})
     variant("banner-wave-handheld", "handheld", changes={"header_style": "wave", "footer": True})
     variant("typing-crt", "crt", changes={"typing": ["One line, typed once"], "footer": True})
+    variant("languages-compact", changes={"languages_layout": "compact"})
+    variant("languages-compact-classic-es", "classic", changes={"languages_layout": "compact", "lang": "es"})
+    variant("languages-donut", changes={"languages_layout": "donut"})
+    variant("languages-donut-macos", "macos", changes={"languages_layout": "donut"})
+    variant("languages-donut-handheld", "handheld", changes={"languages_layout": "donut"})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

@@ -67,7 +67,9 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   pull requests fusionados o commits, ordenados por estrellas (`"notable_contributions": true`;
   [detalles, en inglés](plugin/skills/github-profile/reference/configuration.md#notable-contributions)).
   Idea del plugin `notable` de [metrics](https://github.com/lowlighter/metrics) (MIT).
-- **Stack de lenguajes** por bytes de código y tus **herramientas** agrupadas por área, cada una con su logo.
+- **Stack de lenguajes** por bytes de código, en barras, dos columnas o dona (`languages_layout`; idea
+  de [github-readme-stats](https://github.com/anuraghazra/github-readme-stats), MIT), y tus
+  **herramientas** agrupadas por área, cada una con su logo.
 - **Mapa de contribuciones** de las últimas 52 semanas, con semanas activas, racha actual y mayor
   racha histórica. Con `timezone` (`America/Santiago` o `-03:00`), "hoy" es tu día; con
   `streak_skip_days` eliges días de descanso que no cortan la racha. Ideas de
