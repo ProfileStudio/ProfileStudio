@@ -220,6 +220,14 @@ leave it off and only mention it in the summary, with the same warning. Never tu
 yes. It needs their confirmed `timezone` (else it shows UTC), and with fewer than 50 commits on 10
 days in the last year there is no card: the run says how many it found.
 
+### Achievements
+
+`achievements` adds a card with the milestones of their public data, each with a level from I to V
+(thresholds in `reference/configuration.md`). Offer it in round 3 of the custom setup; in the quick setup
+leave it off and do not list it. Work out first, from step 2 and the table, which ones they would show: with
+fewer than three, say so and recommend leaving it out for now. Never present a low level or a missing
+one as a fault. `{"locked": true}` shows the pending ones too: only if they ask for goals.
+
 ### Header style, typed lines and footer
 
 `header_style`, `typing` and `footer` are off by default (see `reference/configuration.md`). Offer
@@ -267,7 +275,8 @@ Show, in one message, the drafts for: the contact links (what their profile list
 want to add; an email only if they ask for it), display name, role line, bio (about 180 characters), header
 pills (4 to 6), each project's label, description (about 150 characters), stack (4 short items) and
 status line, and the toolkit groups (each tool shows its logo; offer brand colors, `"toolkit_icons":
-"brand"`, or text only, `false`). Ask "anything to change?". Facts you inferred (job, school,
+"brand"`, or text only, `false`). Offer the achievements card in the same message, naming the ones
+they have already reached (see "Achievements"). Ask "anything to change?". Facts you inferred (job, school,
 company, OS) must be confirmed, not assumed.
 
 ## 4. Header media

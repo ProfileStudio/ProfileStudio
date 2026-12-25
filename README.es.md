@@ -78,6 +78,12 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
   [detalles, en inglés](plugin/skills/github-profile/reference/configuration.md#coding-habits)).
   Muestra a qué horas sueles trabajar. Idea del plugin `habits` de
   [metrics](https://github.com/lowlighter/metrics) (MIT).
+- **Logros**, apagada por defecto: hitos de tus datos públicos (estrellas, seguidores, años,
+  lenguajes, pull requests, revisiones, proyectos de otros, organizaciones) con niveles del I al V,
+  el progreso hacia el siguiente e insignias dibujadas para cada tema (`"achievements": true`;
+  [detalles y umbrales, en inglés](plugin/skills/github-profile/reference/configuration.md#achievements)).
+  Ideas de [github-profile-trophy](https://github.com/ryo-ma/github-profile-trophy) y del plugin
+  `achievements` de [metrics](https://github.com/lowlighter/metrics) (ambos MIT).
 - **Accesibilidad**: un informe de calidad tras cada ejecución (contraste, texto alternativo, peso
   de las imágenes, movimiento reducido) y un mapa de actividad apto para daltonismo.
 - Inglés o español, `README.md` generado desde un solo `profile.json` y una actualización semanal

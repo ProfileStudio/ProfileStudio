@@ -58,6 +58,15 @@ def graphql(query, variables):
     return body["data"]
 
 
+def optional_request(call, *args):
+    """What call returns, or None and a note when GitHub refuses or does not answer. For data a run can go without."""
+    try:
+        return call(*args)
+    except (SystemExit, OSError) as error:  # graphql() and rest() stop the run with SystemExit
+        print(f"  note: left out of the achievements: {str(error)[:200]}")
+        return None
+
+
 def commit_count(repo):
     body, headers = rest(f"/repos/{repo}/commits?per_page=1")
     m = re.search(r'[?&]page=(\d+)>; rel="last"', headers.get("Link", ""))
@@ -65,10 +74,11 @@ def commit_count(repo):
 
 
 # ── data that only some profiles use: asked only when a tile or the level needs it ──
-def profile_query(wanted, habits=False):
+def profile_query(wanted, habits=False, achievements=False):
     """The query of the profile. Some tiles add fields to it, at no extra request.
 
     habits: also ask the user id, which the commit history is filtered by.
+    achievements: also ask when the account was created.
     """
     fields = ""
     if "reviews" in wanted:
@@ -78,7 +88,7 @@ def profile_query(wanted, habits=False):
     if "contributed_to" in wanted:
         for kind in REPOSITORY_KINDS:
             fields += f" {kind}(maxRepositories:100){{repository{{nameWithOwner isPrivate owner{{login}}}}}}"
-    identity = "id " if habits else ""
+    identity = ("id " if habits else "") + ("createdAt " if achievements else "")
     return f"""query($login:String!){{user(login:$login){{{identity}followers{{totalCount}}
             contributionsCollection{{totalPullRequestContributions contributionYears{fields}
               contributionCalendar{{totalContributions weeks{{contributionDays{{date contributionCount}}}}}}}}}}}}"""
@@ -183,7 +193,37 @@ def external_repositories(login, merged, committed):
     return sorted(found.values(), key=lambda r: (-r["stars"], -r["prs"], r["name"].lower()))
 
 
-# ── commit history, for the coding habits card: the only data that costs extra queries when it is on ──
+# ── achievements ──
+def full_years(created):
+    """Years completed today since an ISO instant, in the user's time zone."""
+    first = parse_time(created).astimezone(ctx.zone).date()
+    return ctx.today.year - first.year - ((ctx.today.month, ctx.today.day) < (first.month, first.day))
+
+
+def public_organizations(login):
+    """How many organizations show the user as a member. One page: the top level needs far fewer."""
+    return len(rest(f"/users/{login}/orgs?per_page=100")[0])
+
+
+def achievement_counts(login, user, public, languages, committed, counts):
+    """{key of ACHIEVEMENTS: number}, from public data. What GitHub did not give is missing, not zero.
+
+    public: the user's public repositories. languages: names found in them. counts: public_counts() or {}.
+    """
+    found = {
+        "stars": sum(r["stargazers_count"] for r in public),
+        "followers": user["followers"]["totalCount"],
+        "years": full_years(user["createdAt"]) if user.get("createdAt") else None,
+        "languages": len(languages),
+        "merged_prs": counts.get("merged"),
+        "reviews": counts.get("reviews"),
+        "contributed_to": len(external_repositories(login, (), committed)),
+        "organizations": optional_request(public_organizations, login),
+    }
+    return {key: n for key, n in found.items() if n is not None}
+
+
+# ── commit history, for the coding habits card: the only data that costs several queries when it is on ──
 HABIT_DAYS = 365  # the period
 HABIT_REPOSITORIES = 30  # the most recently pushed ones
 HABIT_BATCH = 10  # repositories per query
@@ -269,6 +309,15 @@ DATA = {
         "api": ["GraphQL repository.defaultBranchRef.target.history", "GET /repos/{repo}/languages"],
         "access": "Any token. Only public repositories.",
     },
+    "achievements": {
+        "description": "Public numbers behind the achievements: stars, followers, full years of the account, "
+                       "languages, merged_prs, reviews, contributed_to (other owners' repositories with commits, "
+                       "every year) and organizations (public memberships). A number GitHub did not give is "
+                       "missing. Empty unless achievements is on.",
+        "api": ["GraphQL user.createdAt", "GraphQL search", "GET /users/{login}/orgs",
+                "GraphQL user.contributionsCollection.commitContributionsByRepository"],
+        "access": "Any token. Only public data; what the token cannot read is left out.",
+    },
     "external": {
         "description": "Public repositories of other owners with merged pull requests (all time, the newest "
                        "1000) or commits (every year, 100 repositories each): name, stars and prs, by stars. "
@@ -306,17 +355,20 @@ def fetch_data(cfg):
     wanted = set(cfg.get("tiles") or ())
     level = bool(cfg.get("level"))
     habits = bool(cfg.get("coding_habits"))
-    user = graphql(profile_query(wanted, habits), {"login": login})["user"]
+    notable = cfg.get("notable_contributions") not in (None, False)  # {} turns a card on too
+    achievements = cfg.get("achievements") not in (None, False)
+    user = graphql(profile_query(wanted, habits, achievements), {"login": login})["user"]
     contrib = user["contributionsCollection"]
     calendar = contrib["contributionCalendar"]
     # in a zone behind UTC, the calendar already holds days after today
     last = max((d["date"] for w in calendar["weeks"] for d in w["contributionDays"]), default="")
     until = max(ctx.today, dt.date.fromisoformat(last)) if last else ctx.today
-    committed = [] if cfg.get("notable_contributions") not in (None, False) else None  # {} turns the card on too
+    committed = [] if notable or achievements else None
     history = fetch_year_calendars(login, contrib["contributionYears"], until, committed)
-    external = [] if committed is None else external_repositories(login, merged_elsewhere(login), committed)
+    external = external_repositories(login, merged_elsewhere(login), committed) if notable else []
 
     owned = [r for r in rest_all(f"/users/{login}/repos?type=owner") if not r["fork"]]
+    public = [r for r in owned if not r.get("private")]
     repos = {r["full_name"] for r in owned} | {p["repo"] for p in cfg["projects"]}
 
     languages, by_repo = {}, {}
@@ -355,14 +407,17 @@ def fetch_data(cfg):
         names.add("answers")
     if level:
         names |= set(PUBLIC_SEARCHES)
-    counts = public_counts(login, names) if names else {}
+    asked = {"merged", "reviews"} if achievements else set()
+    if names:  # a tile or the level cannot go without them
+        counts = public_counts(login, names | asked)
+    else:
+        counts = optional_request(public_counts, login, asked) or {} if asked else {}
     if "merged_pr_ratio" in wanted:
         decided = counts["merged"] + counts["unmerged"]
         metrics["merged_pr_ratio"] = counts["merged"] * 100 // decided if decided else None
     if "discussions_answered" in wanted:
         metrics["discussions_answered"] = counts["answers"]
     if level:
-        public = [r for r in owned if not r.get("private")]
         metrics["level"] = level_of({
             "merged_prs": counts["merged"], "reviews": counts["reviews"], "issues": counts["issues"],
             "answers": counts["answers"], "stars": sum(r["stargazers_count"] for r in public), "repos": len(public),
@@ -370,5 +425,10 @@ def fetch_data(cfg):
     commits = fetch_commits(login, user["id"], owned) if habits else []
     habit_data = {"commits": commits, "languages": {c["repo"]: by_repo[c["repo"]] for c in commits}}
 
+    reached = {}
+    if achievements:
+        used = {name for r in public for name in by_repo[r["full_name"]]} - set(cfg.get("languages_ignore") or ())
+        reached = achievement_counts(login, user, public, used, committed, counts)
+
     return {"metrics": metrics, "calendar": calendar, "history": history, "languages": languages, "projects": projects,
-            "external": external, "habits": habit_data}
+            "external": external, "habits": habit_data, "achievements": reached}

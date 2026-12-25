@@ -356,6 +356,47 @@ by day of the week (Sunday first), and the main languages of those repositories.
 
 Idea from the `habits` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
 
+## Achievements
+
+`achievements` adds a card, after the activity and habits cards, with the milestones you have
+reached, each with a level from I to V, a badge in the style of the theme and the progress to the
+next level. Off by default; `true` or `{}` turns it on.
+
+```json
+"achievements": {"locked": true}
+```
+
+| Key | Notes |
+|---|---|
+| `locked` | `true` also shows the ones not reached yet, in gray, with a padlock and the number that unlocks them. Default `false`. |
+
+A level is reached when your number is equal to or above its threshold:
+
+| Achievement | I | II | III | IV | V | What is counted |
+|---|---|---|---|---|---|---|
+| Stars | 10 | 50 | 250 | 1000 | 5000 | Stars of your public repositories that are not forks |
+| Followers | 10 | 50 | 250 | 1000 | 5000 | Your followers |
+| Years on GitHub | 1 | 3 | 5 | 10 | 15 | Full years since you created the account, in `timezone` |
+| Languages | 3 | 6 | 10 | 15 | 25 | Languages GitHub detects in those same repositories, markup and build files included, without `languages_ignore` |
+| Merged PRs | 5 | 25 | 100 | 400 | 1000 | Your merged pull requests in public repositories, your own included, of all time |
+| PR reviews | 5 | 25 | 100 | 400 | 1000 | Pull requests of others you reviewed in public repositories, of all time |
+| Repos of others | 1 | 5 | 15 | 40 | 100 | Public repositories of other owners with commits of yours in any year, as GitHub counts them (default or `gh-pages` branch, up to 100 repositories a year). Your organizations count as other owners |
+| Organizations | 1 | 2 | 3 | 5 | 10 | Organizations that show you as a member. A private membership does not count: make it public in the People tab of the organization |
+
+- **Order**: the highest levels first; the locked ones last.
+- **It shows what is true today**: with fewer stars or followers than before, a level can go down.
+- **Only public data**. A number GitHub does not give (no permission, an error) leaves out that
+  achievement, never as a zero, and the run says so.
+- **Cost**: at most 2 more requests: one for the organizations and one search query, which is shared
+  with `level` and the tiles that already make it.
+- With nothing reached there is no card and no heading, not even with `locked`; the run says so, and
+  the image of an earlier run is deleted.
+- These levels have nothing to do with `level`, the overall one from 1 to 10.
+
+Ideas from [github-profile-trophy](https://github.com/ryo-ma/github-profile-trophy) and the
+`achievements` plugin of [metrics](https://github.com/lowlighter/metrics) (both MIT). The artwork and
+the thresholds are original.
+
 ## Languages and toolkit
 
 | Key | Notes |

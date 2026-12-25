@@ -111,6 +111,7 @@ checking that `generate.py` is up to date. They test `generate.py`, so build it 
 | `tests/test_snapshots.py` | Cards, `README.md` and `preview.html` match `tests/snapshots/`, byte for byte except line endings; light and dark CSS; stable output |
 | `tests/test_layout.py` | Estimated text widths stay inside cards, tiles and chips, and texts do not collide |
 | `tests/test_config.py` | Invalid `profile.json` values stop with a clear message |
+| `tests/test_achievements.py` | Thresholds against the published table, what each number counts and costs, missing data, badges |
 | `tests/test_header_styles.py` | Header bands, typed lines and footer: contrast along the gradient, geometry in every theme, the animation read back from its CSS |
 | `tests/test_schema.py` | The published schema and the validator agree; every error in one run; suggestions |
 | `tests/test_api.py` | Token lookup, response handling, and the fake GitHub used by the rest |

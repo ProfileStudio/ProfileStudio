@@ -35,6 +35,14 @@ STRINGS = {
         "hab_alt": "Coding habits. Busiest hour: {hour}. Busiest day: {day} ({zone})",
         "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "weekdays_full": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        "h_achievements": "Achievements", "ach_title": "Achievements",
+        "ach_sub": "Milestones from public GitHub data", "ach_cmd": "ls ~/achievements",
+        "ach_level": "Level {level}", "ach_next": "Next: {n}", "ach_top": "Top level",
+        "ach_locked": "Locked", "ach_unlock": "Unlocks at {n}",
+        "ach_names": {
+            "stars": "Stars", "followers": "Followers", "years": "Years on GitHub", "languages": "Languages",
+            "merged_prs": "Merged PRs", "reviews": "PR reviews", "contributed_to": "Repos of others",
+            "organizations": "Organizations"},
     },
     "es": {
         "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
@@ -70,5 +78,13 @@ STRINGS = {
         "hab_alt": "Hábitos de programación. Hora con más commits: {hour}. Día con más commits: {day} ({zone})",
         "weekdays": ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"],
         "weekdays_full": ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"],
+        "h_achievements": "Logros", "ach_title": "Logros",
+        "ach_sub": "Hitos según los datos públicos de GitHub", "ach_cmd": "ls ~/logros",
+        "ach_level": "Nivel {level}", "ach_next": "Siguiente: {n}", "ach_top": "Nivel máximo",
+        "ach_locked": "Bloqueado", "ach_unlock": "Se obtiene con {n}",
+        "ach_names": {
+            "stars": "Estrellas", "followers": "Seguidores", "years": "Años en GitHub", "languages": "Lenguajes",
+            "merged_prs": "PR fusionados", "reviews": "Revisiones de PR", "contributed_to": "Repos de otros",
+            "organizations": "Organizaciones"},
     },
 }
