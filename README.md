@@ -73,6 +73,12 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
   main languages of those repositories, from your public repositories (`"coding_habits": true`;
   [details](plugin/skills/github-profile/reference/configuration.md#coding-habits)). It shows when
   you usually work. Idea from the `habits` plugin of [metrics](https://github.com/lowlighter/metrics) (MIT).
+- **Achievements**, off by default: milestones from your public data (stars, followers, years,
+  languages, pull requests, reviews, projects of others, organizations) with levels I to V, the
+  progress to the next one and badges drawn for each theme (`"achievements": true`;
+  [details and thresholds](plugin/skills/github-profile/reference/configuration.md#achievements)).
+  Ideas from [github-profile-trophy](https://github.com/ryo-ma/github-profile-trophy) and the
+  `achievements` plugin of [metrics](https://github.com/lowlighter/metrics) (both MIT).
 - **Accessibility**: a quality report after every run (contrast, alt text, image size, reduced
   motion) and a color-blind friendly heatmap.
 - English or Spanish, `README.md` generated from one `profile.json`, and an optional weekly

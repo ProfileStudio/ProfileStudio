@@ -1,7 +1,7 @@
 """The band of "header_style" and of the footer: its colors, its shapes and its contrast.
 
 The band is the background of a window's content, drawn by each theme in its own way.
-See openspec/changes/add-header-styles/design.md.
+See openspec/changes/archive/2026-12-24-add-header-styles/design.md.
 """
 import colorsys
 import math

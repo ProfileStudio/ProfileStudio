@@ -750,6 +750,26 @@
       "default": false,
       "description": "Card with your commits by hour and weekday, in \"timezone\", and the main languages of those repositories. From your public repositories. It shows when you usually work."
     },
+    "achievements": {
+      "type": [
+        "boolean",
+        "object",
+        "null"
+      ],
+      "default": false,
+      "description": "Card with the milestones reached in public data, each with a level from I to V. true or {} turns it on.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "locked": {
+          "type": "boolean",
+          "default": false,
+          "description": "true also shows the ones not reached yet."
+        }
+      }
+    },
     "footer": {
       "default": false,
       "anyOf": [

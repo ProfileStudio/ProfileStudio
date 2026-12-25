@@ -101,6 +101,10 @@ def _scenarios():
         "notable_contributions": {"max": 2, "exclude": ["Sample-Labs"]}, "lang": "es"})
     variant("habits", changes={"coding_habits": True, "timezone": "-03:00"})
     variant("habits-es-classic", "classic", changes={"coding_habits": True, "timezone": "-03:00", "lang": "es"})
+    variant("achievements", changes={"achievements": True})
+    variant("achievements-macos", "macos", changes={"achievements": True, "accent": "#ff6600"})
+    variant("achievements-locked-es-classic", "classic", changes={"achievements": {"locked": True}, "lang": "es"})
+    variant("achievements-locked-handheld", "handheld", changes={"achievements": {"locked": True}})
     typing = ["I build things for the command line", "Learning Go, one bug at a time", 'Ask me about <SQL> & "tea" 🍵']
     variant("banner-wave", changes={"header_style": "wave", "typing": typing, "footer": True})
     variant("banner-slice-classic-es", "classic", changes={

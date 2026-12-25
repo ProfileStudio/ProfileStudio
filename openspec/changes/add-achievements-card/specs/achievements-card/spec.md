@@ -19,3 +19,38 @@ Every achievement and level MUST have a threshold documented in the configuratio
 #### Scenario: Docs
 - **WHEN** a user wonders why a level was given
 - **THEN** the reference lists the threshold
+
+### Requirement: Optional
+The card MUST NOT be generated, and no further field or request asked, unless `achievements` is on.
+
+#### Scenario: Profile without the option
+- **WHEN** `profile.json` does not set `achievements`
+- **THEN** the profile is the same as before and no more data is asked
+
+### Requirement: Nothing earned
+Without any earned achievement there MUST be no card and no heading, also when locked ones are asked for.
+
+#### Scenario: New account
+- **WHEN** the account is two weeks old and reaches no threshold
+- **THEN** there is no card, no empty section, and the run says why
+
+### Requirement: Public data only
+Achievements SHALL be computed from public data, whatever the token can read.
+
+#### Scenario: Private membership
+- **WHEN** the user belongs to an organization that does not show them as a member
+- **THEN** it is not counted
+
+### Requirement: Missing data
+A number GitHub does not give MUST leave out its achievement, without stopping the run and without being shown as zero.
+
+#### Scenario: Token without permission
+- **WHEN** the organizations cannot be read
+- **THEN** that achievement is not shown, not even as locked, and the others are
+
+### Requirement: Progress and level without color
+Each achievement SHALL show its level and the next threshold as text, and its badge SHALL tell levels and locked ones apart by shape.
+
+#### Scenario: Almost there
+- **WHEN** the user has 249 stars
+- **THEN** the card says level II and next 250, and the bar is not full

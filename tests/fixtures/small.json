@@ -36,6 +36,7 @@
   "graphql": {
     "user": {
       "id": "U_fixture",
+      "createdAt": "2020-03-15T01:30:00Z",
       "followers": {"totalCount": 3},
       "contributionsCollection": {
         "totalPullRequestContributions": 12,
@@ -77,6 +78,7 @@
     "ExternalPulls": {"search": {"issueCount": 7, "pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": [{"repository": {"nameWithOwner": "sample-labs/harbor", "stargazerCount": 2300, "isPrivate": false, "owner": {"login": "sample-labs"}}}, {"repository": {"nameWithOwner": "sample-labs/harbor", "stargazerCount": 2300, "isPrivate": false, "owner": {"login": "sample-labs"}}}, {"repository": {"nameWithOwner": "sample-labs/harbor", "stargazerCount": 2300, "isPrivate": false, "owner": {"login": "sample-labs"}}}, {"repository": {"nameWithOwner": "Open-Atlas/atlas", "stargazerCount": 48210, "isPrivate": false, "owner": {"login": "Open-Atlas"}}}, {"repository": {"nameWithOwner": "fixture-small-user/pebble-cli", "stargazerCount": 1, "isPrivate": false, "owner": {"login": "fixture-small-user"}}}, {"repository": {"nameWithOwner": "lantern-works/kettle", "stargazerCount": 87, "isPrivate": false, "owner": {"login": "lantern-works"}}}, {"repository": null}]}}
   },
   "rest": {
+    "/users/fixture-small-user/orgs?per_page=100": [{"login": "sample-labs"}, {"login": "quiet-org"}],
     "/users/fixture-small-user/repos?type=owner&per_page=100&page=1": [
       {"full_name": "fixture-small-user/tide-notes", "fork": false, "pushed_at": "2026-03-13T02:10:00Z", "stargazers_count": 4},
       {"full_name": "fixture-small-user/pebble-cli", "fork": false, "pushed_at": "2026-02-20T18:00:00Z", "stargazers_count": 1},

@@ -1,7 +1,7 @@
 """Footer: a strip that closes the README, with the band of the header upside down.
 
 Off by default. The idea of a banner and its matching footer comes from capsule-render (MIT).
-See openspec/changes/add-header-styles/design.md.
+See openspec/changes/archive/2026-12-24-add-header-styles/design.md.
 """
 from ..banner import BAND_EXTENT, band, band_sides, banner_css
 from ..card import Card, image, remove_own

@@ -309,7 +309,7 @@ GIT_STYLE = """<style>
 </style>"""
 
 # "heatmap_palette": "colorblind". Levels 1 to 4 on light and on dark backgrounds. They differ in
-# lightness, not only in hue (measurements in openspec/changes/add-accessibility-checks/design.md).
+# lightness, not only in hue (measurements in openspec/changes/archive/2026-12-24-add-accessibility-checks/design.md).
 HEATMAP_COLORBLIND = (("#2b8fe7", "#016cc1", "#004a97", "#002472"),
                       ("#225fa6", "#3b85cb", "#4db1f0", "#8ee4ff"))
 
