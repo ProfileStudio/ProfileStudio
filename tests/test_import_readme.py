@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from profilestudio.icons import icon_slug
+from profilestudio.preview_markdown import markdown_preview
 from profilestudio.validate import profile_errors
 
 from .support import REPO_ROOT, load_fixture, run_generator
@@ -475,6 +476,69 @@ class Generated(unittest.TestCase):
         self.assertIn("\n\nUnheaded `<img onerror=x>` text\n", readme)
         self.assertNotIn("## \n", readme)
         self.assertIn("<code>&lt;img onerror=x&gt;</code>", out.text("preview.html"))
+
+
+class Preview(unittest.TestCase):
+    """The Markdown of extra_sections in preview.html."""
+
+    def render(self, text):
+        return "\n".join(markdown_preview(text))
+
+    def test_images_and_links(self):
+        out = self.render("![a logo](logo.png) [site](https://a.io/x_y_z \"T\") [![yt](https://b.io/i.svg)](https://b.io)\n"
+                          "[one][r] ![two][r] [r][] <https://c.io>\n\n[r]: https://d.io\n")
+        for part in ('<img src="logo.png" alt="a logo">', '<a href="https://a.io/x_y_z">site</a>',
+                     '<a href="https://b.io"><img src="https://b.io/i.svg" alt="yt"></a>',
+                     '<a href="https://d.io">one</a>', '<img src="https://d.io" alt="two">',
+                     '<a href="https://d.io">r</a>', '<a href="https://c.io">https://c.io</a>'):
+            self.assertIn(part, out)
+        self.assertNotIn("[r]:", out)
+
+    def test_emphasis_and_headings(self):
+        out = self.render("**bold** and *it* and __b__ and _i_, snake_case_name, 2 * 3\n\n"
+                          "#### Four **deep** ##\n\nTitle\n---\n\n***\nbreak  \nend")
+        for part in ("<strong>bold</strong> and <em>it</em> and <strong>b</strong> and <em>i</em>, snake_case_name, 2 * 3",
+                     "<h4>Four <strong>deep</strong></h4>", "<h2>Title</h2>", "<hr>", "break  <br>"):
+            self.assertIn(part, out)
+
+    def test_lists_quotes_and_tables(self):
+        out = self.render("- one\n- two\n  - deeper\n\n3. three\n4. four\n\n> **quoted**\n> - item\n\n"
+                          "| A | B |\n|---|:-:|\n| `x` | [l](https://a.io) |\n")
+        for part in ("<ul>\n<li>one\n</li>\n<li>two\n<ul>\n<li>deeper\n</li></ul>\n</li></ul>",
+                     '<ol start="3">\n<li>three', "<blockquote", "<strong>quoted</strong>", "<li>item", "<th style=",
+                     '<a href="https://a.io">l</a></td>'):
+            self.assertIn(part, out)
+
+    def test_markdown_inside_html(self):
+        out = self.render('<div align="center">\n\n**inside**\n\n</div>')
+        self.assertIn('<div align="center">', out)
+        self.assertIn("<strong>inside</strong>", out)
+
+    def test_html_is_left_alone(self):
+        html_ = ('<p align="center">\n**not markdown** [x](https://a.io)\n</p>\n\n'
+                 '<img alt="a > **b** [c](d)" src="_e_.png">\n\nText <a title="*t*">*u*</a>')
+        out = self.render(html_)
+        self.assertIn('<p align="center">\n**not markdown** [x](https://a.io)\n</p>', out)
+        self.assertIn('<img alt="a > **b** [c](d)" src="_e_.png">', out)
+        self.assertIn('Text <a title="*t*"><em>u</em></a>', out)
+
+    def test_hostile_markdown(self):
+        out = self.render('[a](javascript:alert(1)) ![b](data:text/html,x) [c](JaVa&#115;cript:x) <javascript:x>\n'
+                          '![<b title=" onload=alert(1) ">](i.png) [d](x"onmouseover="y) ![e" onerror="z](i.png)\n'
+                          "[f][bad]\n\n[bad]: vbscript:x\n")
+        self.assertNotRegex(out, r'(?i)(href|src)="(javascript|data|vbscript)')
+        for tag in re.findall(r"<img[^<>]*>", out.replace("&lt;", "").replace("&gt;", "")):
+            attributes = re.findall(r'([\w-]+)="[^"]*"', tag)
+            self.assertEqual(attributes, ["src", "alt"], tag)
+        self.assertNotIn('"onmouseover="', out)
+
+    def test_one_megabyte_ends_soon(self):
+        for unit in ("**a ", "[a](", "![", "- x\n", "> ", "| a\n|-\n", "<a ", "_", "[", "a | b\n"):
+            with self.subTest(unit):
+                start = time.perf_counter()
+                self.render((unit * 10 ** 6)[:10 ** 6])
+                self.assertLess(time.perf_counter() - start, 30)
+
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ it). Never edit it by hand.
 | `github.py` | Token, API calls, and `fetch_data()` with `DATA`, which describes what it returns |
 | `schema.py`, `validate.py`, `hints.py` | The JSON Schema of `profile.json`, the check of the file against it, and "Did you mean" |
 | `drawing.py`, `window.py`, `langs.py` | Shared drawing: text, chips, bars; window and headings of each theme; language colors |
+| `preview_markdown.py` | The Markdown of `extra_sections` as HTML, for `preview.html` only |
 | `banner.py`, `typed.py` | The band of `header_style` and the footer: colors, shapes, contrast; the typed line |
 | `themes.py`, `styles.py` | CSS and accents of the themes; custom colors |
 | `state.py` | `ctx`, the values of the current run: `ctx.theme`, `ctx.text`, `ctx.login`... |

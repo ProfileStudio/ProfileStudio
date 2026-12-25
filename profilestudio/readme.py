@@ -5,6 +5,7 @@ import re
 from .badge import GENERATOR_URL
 from .card import src
 from .drawing import esc
+from .preview_markdown import markdown_preview
 from .registry import CARDS
 from .state import ctx
 
@@ -75,7 +76,7 @@ PREVIEW_CODE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n(.*?)(?:^ {0,3}\1[`~]*[ 
 def shown_code(match):
     """Code of the README as GitHub shows it: as text, never as tags of the preview."""
     if match.group(1):
-        return "<pre>" + esc(match.group(2)).replace("\n", "&#10;") + "</pre>"
+        return '<pre style="overflow-x:auto">' + esc(match.group(2)).replace("\n", "&#10;") + "</pre>"
     return match.group(0) if match.group(3) is None else f"<code>{esc(match.group(3))}</code>"
 
 
@@ -88,9 +89,5 @@ def build_preview(cfg):
         return f'src="data:image/svg+xml;base64,{data}"'
 
     readme = re.sub(r'src="(assets/[^"?]+\.svg)(?:\?v=\w+)?"', inline, current_readme(cfg))
-    out = []
-    for line in PREVIEW_CODE.sub(shown_code, readme).splitlines():
-        m = re.match(r"##\s+(.*)", line)
-        # a blank line separates paragraphs on GitHub; mimic it so inline tags don't merge
-        out.append(f"<h2>{m.group(1)}</h2>" if m else line if line.strip() else '<div style="height:10px"></div>')
+    out = markdown_preview(PREVIEW_CODE.sub(shown_code, readme))
     (ctx.root / "preview.html").write_text(PREVIEW.replace("{{CONTENT}}", "\n".join(out)), encoding="utf-8")

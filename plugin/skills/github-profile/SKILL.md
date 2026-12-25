@@ -367,7 +367,8 @@ then tell the person each one that is left in plain words: what it is, which fil
 it. They are warnings, not errors: the choice is theirs. Say so too when the report is clean. Never
 invent alt text about an image you have not seen.
 
-Open `preview.html` (it imitates GitHub's README column). Check both themes (OS theme, or Chromium
+Open `preview.html` (it imitates GitHub's README column; it only approximates Markdown, such as that
+of `extra_sections`, and GitHub decides the final look). Check both themes (OS theme, or Chromium
 DevTools → Rendering → "Emulate CSS prefers-color-scheme") and that the header animates. In a
 built-in browser pane that cannot inspect `file://` pages, serve the folder and open
 `http://localhost:8765/preview.html`, then stop the server when done:

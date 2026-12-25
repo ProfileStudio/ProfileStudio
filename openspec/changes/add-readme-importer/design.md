@@ -76,6 +76,10 @@ attributes are removed (GitHub does not run them, but `preview.html` would), and
 dropped; the report mentions each. Code spans and fences are left alone, and `preview.html` now
 shows them escaped.
 
+`preview.html` also turns the common Markdown into HTML (`preview_markdown.py`), so what the user
+approves is readable; it converts only web, mail and relative addresses, and `README.md` does not
+change.
+
 ## Alternatives
 
 - A Markdown library: a dependency, against the constraint.
