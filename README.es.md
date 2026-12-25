@@ -47,6 +47,13 @@ mantienen una paleta fija. Los temas se inspiran en esos sistemas y no usan logo
 
 - **Cabecera**: nombre, rol, bio y etiquetas, y a la derecha un GIF animado, una imagen fija, un
   panel estilo neofetch o nada.
+- **Estilos de cabecera**, apagados por defecto: una banda `wave` (onda), `slice` (corte diagonal) o
+  `rounded` (panel redondeado) detrás de tu nombre, que cada tema dibuja a su manera con tu acento
+  (`header_style`), hasta cinco líneas cortas que se escriben una a una (`typing`) y un banner de
+  cierre a juego (`footer`)
+  ([detalles, en inglés](plugin/skills/github-profile/reference/configuration.md#header-style-typed-lines-and-footer)).
+  Ideas de [capsule-render](https://github.com/kyechan99/capsule-render) y
+  [readme-typing-svg](https://github.com/DenverCoder1/readme-typing-svg) (ambos MIT).
 - **Enlaces de contacto**: una fila de botones bajo la cabecera (sitio web, blog, correo, RSS,
   LinkedIn, GitHub, Mastodon, YouTube y más), cada uno con su propio enlace.
 - **Señal de perfil**: cuatro estadísticas en vivo a elección (repos, contribuciones, pull

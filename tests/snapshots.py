@@ -101,6 +101,15 @@ def _scenarios():
         "notable_contributions": {"max": 2, "exclude": ["Sample-Labs"]}, "lang": "es"})
     variant("habits", changes={"coding_habits": True, "timezone": "-03:00"})
     variant("habits-es-classic", "classic", changes={"coding_habits": True, "timezone": "-03:00", "lang": "es"})
+    typing = ["I build things for the command line", "Learning Go, one bug at a time", 'Ask me about <SQL> & "tea" 🍵']
+    variant("banner-wave", changes={"header_style": "wave", "typing": typing, "footer": True})
+    variant("banner-slice-classic-es", "classic", changes={
+        "header_style": "slice", "footer": "Gracias por la visita", "lang": "es", "fetch": [["os", "Example OS"]]})
+    variant("banner-rounded", "macos", files=cut, changes={
+        "header_style": "rounded", "accent": "#ff6600", "footer": True, "portrait": "data/portrait.png",
+        "portrait_width": 240})
+    variant("banner-wave-handheld", "handheld", changes={"header_style": "wave", "footer": True})
+    variant("typing-crt", "crt", changes={"typing": ["One line, typed once"], "footer": True})
     footer = {"made_with": False, "credits": ['Art by <a href="https://example.com">an invented artist</a>.'],
               "extra_sections": [{"heading": "Talks", "html": "<ul><li>An invented talk</li></ul>\n"}]}
     variant("footer", changes=footer)

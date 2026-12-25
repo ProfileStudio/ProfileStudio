@@ -46,6 +46,12 @@ keep a fixed palette. Themes are inspired by these systems and use no logos.
 
 - **Header**: name, role, bio and tags, plus an animated GIF, a still image, a neofetch-style
   panel or nothing on the right.
+- **Header styles**, off by default: a `wave`, `slice` or `rounded` band behind your name, drawn by
+  each theme in its own way with your accent (`header_style`), up to five short lines typed one at a
+  time (`typing`) and a matching closing banner (`footer`)
+  ([details](plugin/skills/github-profile/reference/configuration.md#header-style-typed-lines-and-footer)).
+  Ideas from [capsule-render](https://github.com/kyechan99/capsule-render) and
+  [readme-typing-svg](https://github.com/DenverCoder1/readme-typing-svg) (both MIT).
 - **Contact links**: a row of buttons under the header (website, blog, email, RSS, LinkedIn,
   GitHub, Mastodon, YouTube and more), each one its own link.
 - **Profile signal**: four live stats of your choice (repos, contributions, pull requests, stars,

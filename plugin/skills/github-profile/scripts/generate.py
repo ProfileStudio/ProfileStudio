@@ -15,6 +15,7 @@ Writes assets/*.svg, README.md (unless "readme": false) and preview.html (local 
 """
 import argparse
 import base64
+import colorsys
 import datetime as dt
 import difflib
 import hashlib
@@ -515,13 +516,15 @@ def suggestion(value, options):
 # ───────────────────────── profilestudio/styles.py ─────────────────────────
 # The CSS of a run: theme, accent, custom colors and contrast warnings.
 
+LIGHT_BLOCK = re.compile(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", re.S)
 DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme:dark\)\{(.*?\})\}", re.S)
 
 
-def style():
+def style(card_css=""):
+    """card_css: rules of one card, written like the theme's: light first, then a dark block."""
     light, dark = ACCENTS.get(ctx.accent, ACCENTS["cyan"])
     css = STYLES[ctx.theme]
-    extra = heatmap_css() + override_css()  # "theme_overrides" comes last, so it wins
+    extra = card_css + heatmap_css() + override_css()  # "theme_overrides" comes last, so it wins
     if extra:
         css = css.replace("</style>", extra + "</style>")
     css = css.replace("@AL@", light).replace("@AD@", dark).replace("@P@", phosphor())
@@ -692,18 +695,40 @@ def override_css():
     return out
 
 
-def luminance(hex_color):
-    h = hex_color.strip().lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    if not re.fullmatch(r"[0-9a-fA-F]{6}", h):
+def rgb(color):
+    """(r, g, b) from 0 to 255 of a #hex, rgb() or hsl() color, or None. Transparency is ignored."""
+    text = color.strip().lower()
+    if text.startswith("#"):
+        h = text[1:]
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) if re.fullmatch(r"[0-9a-f]{6}", h) else None
+    found = re.fullmatch(r"(rgb|hsl)a?\(([0-9.,%\s]+)\)", text)
+    parts = re.findall(r"(\d+\.?\d*|\.\d+)(%?)", found.group(2)) if found else []
+    if len(parts) < 3:
+        return None
+    numbers = [float(n) for n, _ in parts[:3]]
+    if found.group(1) == "hsl":
+        hue, saturation, light = numbers
+        channels = colorsys.hls_to_rgb(hue % 360 / 360, min(light, 100) / 100, min(saturation, 100) / 100)
+        return tuple(c * 255 for c in channels)
+    return tuple(min(n * 2.55 if percent else n, 255) for n, (_, percent) in zip(numbers, parts))
+
+
+def hex_color(channels):
+    return "#" + "".join(f"{round(c):02x}" for c in channels)
+
+
+def luminance(color):
+    channels = rgb(color)
+    if channels is None:
         return None
 
     def ch(v):
         v /= 255
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
-    r, g, b = (ch(int(h[i:i + 2], 16)) for i in (0, 2, 4))
+    r, g, b = map(ch, channels)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
@@ -715,16 +740,25 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def css_fill(css, cls):
-    """The fill that css gives to a class, or None."""
-    found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])fill:([^;}]+)", css)
+def css_fill(css, cls, prop="fill"):
+    """The fill that css gives to a class, or None. prop: another property that holds a color."""
+    found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])" + prop + ":([^;}]+)", css)
     return found[-1].strip() if found else None
 
 
 def palettes():
     """The CSS of each palette the run draws: (light or the only one, dark or "")."""
-    css = re.sub(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", r"\1", style(), flags=re.S)
+    css = LIGHT_BLOCK.sub(r"\1", style())
     return DARK_BLOCK.sub("", css), "".join(DARK_BLOCK.findall(css))
+
+
+def viewed_css(card_css):
+    """{"light" and "dark", or "": every rule that applies in that palette, in order, so the last one wins}."""
+    css = style(card_css)
+    light = DARK_BLOCK.sub("", LIGHT_BLOCK.sub(r"\1", css))
+    if not DARK_BLOCK.search(css):
+        return {"": light}
+    return {"light": light, "dark": LIGHT_BLOCK.sub("", DARK_BLOCK.sub(r"\1", css))}
 
 
 def fills(cls):
@@ -1473,7 +1507,8 @@ def t(x, y, s, size=13, cls="t1", weight=None, anchor=None, extra="", mono=False
     return f"<text {attrs} {extra}>{esc(s)}</text>"
 
 
-def svg(w, h, title, body, defs=""):
+def svg(w, h, title, body, defs="", css=""):
+    """css: rules of this card only, as style() takes them."""
     if ctx.theme == "crt":
         defs += (
             '<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4" result="b"/>'
@@ -1488,7 +1523,7 @@ def svg(w, h, title, body, defs=""):
                 f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" fill="url(#vig)"/></g>')
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
-        f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>{style()}'
+        f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>{style(css)}'
         f"<defs>{defs}</defs>{body}</svg>\n"
     )
 
@@ -1627,6 +1662,203 @@ def build_badge():
     return svg(w, h, ctx.text["made_alt"], body, defs)
 
 
+# ───────────────────────── profilestudio/banner.py ─────────────────────────
+# The band of "header_style" and of the footer: its colors, its shapes and its contrast.
+#
+# The band is the background of a window's content, drawn by each theme in its own way.
+# See openspec/changes/add-header-styles/design.md.
+
+HEADER_STYLES = ("default", "wave", "slice", "rounded")
+TEXT_CONTRAST = 4.5  # below it, the report warns
+BAND_CONTRAST = 4.6  # what the band is drawn with
+BAND_DEPTH = {"wave": 18, "slice": 32}  # from the highest to the lowest point of the edge
+BAND_EXTENT = {"wave": 30, "slice": 44, "rounded": 8, "flat": 0}  # with the layers behind it
+BAND_INSET = 6  # of the rounded panel
+GUTTER = {"editor": 36, "vim": 38, "ide": 33, "git": 32}  # where the content of a full-width card starts
+# Themes that draw the edge in columns: (width, height of a step)
+BAND_STEPS = {"terminal": (12, 3), "vim": (12, 3), "sql": (12, 3), "git": (12, 3), "classic": (4, 2), "handheld": (8, 8)}
+
+
+# ── colors ──
+def shaded(color, change):
+    """color with another lightness and the same hue. change(lightness) -> lightness."""
+    hue, light, saturation = colorsys.rgb_to_hls(*(c / 255 for c in rgb(color)))
+    after = change(light)
+    if after < light:  # a pastel turned dark would come out neon
+        saturation = min(saturation, 0.75)
+    return hex_color(c * 255 for c in colorsys.hls_to_rgb(hue, after, saturation))
+
+
+def readable(color, ink, darker):
+    """color, or the closest shade of it on which ink reaches BAND_CONTRAST."""
+    if contrast(color, ink) >= BAND_CONTRAST:
+        return color
+    for step in range(1, 51):
+        shade = shaded(color, lambda light: light * (1 - step / 50) if darker else light + (1 - light) * step / 50)
+        if contrast(shade, ink) >= BAND_CONTRAST:
+            return shade
+    return "#000000" if darker else "#ffffff"
+
+
+def band_colors(accent, background, text, dark):
+    """(first stop, second stop, ink) of one palette. dark: whether it is the dark one."""
+    if ctx.theme == "crt":  # reverse video: dark text on phosphor that dims to the right
+        ink = background if background and (luminance(background) or 0) < 0.1 and rgb(background) else "#000000"
+        start = readable(accent, ink, darker=False)
+        for part in (0.25, 0.15, 0.05, 0):
+            end = hex_color(a + (b - a) * part for a, b in zip(rgb(start), rgb(ink)))
+            if contrast(end, ink) >= BAND_CONTRAST:
+                break
+        return start, end, ink
+    known = [c for c in (background, text) if c and rgb(c)]  # a color name cannot be measured
+    light_ink = max([c for c in known if luminance(c) > 0.4], key=luminance, default="#ffffff")
+    dark_ink = min([c for c in known if luminance(c) < 0.1], key=luminance, default="#000000")
+    if background in known:
+        dark = luminance(background) < 0.18
+    if dark or contrast(accent, light_ink) >= 3.5:  # near enough to keep the color
+        start = readable(accent, light_ink, darker=True)
+        end = start if retro() else shaded(start, lambda light: light * 0.62)
+        return start, end, light_ink
+    start = readable(accent, dark_ink, darker=False)
+    return start, start if retro() else shaded(start, lambda light: light + (1 - light) * 0.35), dark_ink
+
+
+def banner_palette():
+    """{"light" and "dark", or "" when there is one palette: (first stop, second stop, ink)}."""
+    accents, backgrounds, texts = fills(".ac"), fills(".frame"), fills(".t1")
+    out = {}
+    for mode, accent in accents.items():
+        dark = mode == "dark" or ctx.scheme == "dark"
+        if ctx.theme == "classic":  # the gradient and the text of its title bar
+            light, _ = palettes()
+            ink = css_fill(light, ".tbt")
+            out[mode] = (css_fill(light, ".tb1", "stop-color"),
+                         readable(css_fill(light, ".tb2", "stop-color"), ink, darker=True), ink)
+            continue
+        if not accent or not rgb(accent):  # changed by "theme_overrides.css" to something without numbers
+            accent = ACCENTS[ctx.accent][1 if dark else 0]
+        out[mode] = band_colors(accent, backgrounds[mode], texts[mode], dark)
+    return out
+
+
+def banner_css():
+    """The rules of the band, for svg(css=...). The texts inside <g class="bnr"> take the ink."""
+    def rules(start, end, ink):
+        return (f".bn1{{stop-color:{start}}}.bn2{{stop-color:{end}}}"
+                f".bnr text,.bnr tspan,.bnr rect{{fill:{ink};fill-opacity:1}}.bnr .insp,.bnr .bo{{fill:none;stroke:{ink}}}")
+
+    palette = banner_palette()
+    if "" in palette:
+        return rules(*palette[""])
+    return f"{rules(*palette['light'])}@media (prefers-color-scheme:dark){{{rules(*palette['dark'])}}}"
+
+
+def banner_report():
+    """Contrast of the text along the whole gradient, measured on the final CSS. Warnings only."""
+    warnings = []
+    for mode, css in viewed_css(banner_css()).items():
+        ink, stops = css_fill(css, ".bnr text"), [css_fill(css, cls, "stop-color") for cls in (".bn1", ".bn2")]
+        if any(c is None or rgb(c) is None for c in (ink, *stops)):
+            continue
+        start, end = map(rgb, stops)
+        ratio = min(contrast(hex_color(a + (b - a) * i / 20 for a, b in zip(start, end)), ink) for i in range(21))
+        if ratio < TEXT_CONTRAST:
+            where = f"{mode}: " if mode else ""
+            warnings.append(f"{where}text {ink} on the banner ({stops[0]} to {stops[1]}) goes down to {ratio:.1f}:1 "
+                            f"(aim for {TEXT_CONTRAST}:1)")
+    return warnings
+
+
+# ── shapes ──
+def edge(shape, u, phase=0.0):
+    """How far the edge is from the text at u (0 to 1 from the left): 0 the closest, 1 the farthest."""
+    if shape == "wave":
+        return 0.5 + 0.5 * math.sin(u * 3.2 * math.pi + 0.5 + phase)
+    return 1 - u if shape == "slice" else 0.0
+
+
+def number(value):
+    return f"{value:.1f}".rstrip("0").rstrip(".")
+
+
+def edge_path(shape, x0, x1, straight, near, sign, gap=0, phase=0.0):
+    """The band as a path: a straight side at y=straight, the shape on the other. gap: moved away from the text."""
+    turned = sign < 0  # the footer is the header upside down, turned half a circle
+
+    def y_at(x):
+        u = (x - x0) / (x1 - x0)
+        u = 1 - u if turned else u
+        fan = shape == "slice" and ctx.theme not in BAND_STEPS
+        spread = gap * (0.35 + 0.65 * edge(shape, u)) if fan else gap
+        return near + sign * (edge(shape, u, phase) * BAND_DEPTH.get(shape, 0) + spread)
+
+    start = f"M{x0} {number(straight)}H{x1}"
+    if ctx.theme in BAND_STEPS:
+        width, step = BAND_STEPS[ctx.theme]
+        path, last = start, None
+        for i in reversed(range(math.ceil((x1 - x0) / width))):
+            left, right = x0 + i * width, min(x0 + (i + 1) * width, x1)
+            y = near + round((y_at((left + right) / 2) - near) / step) * step
+            if y != last:
+                path += f"V{number(y)}"
+                last = y
+            path += f"H{left}"
+        return path + "z"
+    if shape != "wave":
+        return f"{start}V{number(y_at(x1))}L{x0} {number(y_at(x0))}z"
+    parts, count = [], 8  # cubic curves that follow the slope at both ends
+    third = (x1 - x0) / count / 3
+    slope = lambda x: y_at(x + 0.5) - y_at(x - 0.5)
+    for i in range(count):
+        a, b = x1 - i * 3 * third, x1 - (i + 1) * 3 * third
+        points = ((a - third, y_at(a) - slope(a) * third), (b + third, y_at(b) + slope(b) * third), (b, y_at(b)))
+        parts.append("C" + " ".join(f"{number(x)} {number(y)}" for x, y in points))
+    return f"{start}V{number(y_at(x1))}{''.join(parts)}z"
+
+
+def panel(x, y, w, h, attrs):
+    """The rounded style: a panel with the corners of the theme."""
+    if ctx.theme == "handheld":  # corners cut by pixels
+        c = 4
+        return (f'<path d="M{x + 2 * c} {y}h{w - 4 * c}v{c}h{c}v{c}h{c}v{h - 4 * c}h{-c}v{c}h{-c}v{c}h{4 * c - w}v{-c}h{-c}v{-c}'
+                f'h{-c}v{4 * c - h}h{c}v{-c}h{c}z" {attrs}/>')
+    rx = 0 if ctx.theme == "classic" else 6 if ctx.theme in BAND_STEPS or ctx.theme == "notebook" else 14
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" {attrs}/>'
+
+
+def band(shape, x0, x1, straight, near):
+    """(defs, body) of the band between two heights: its straight side and the one closest to the text."""
+    sign = 1 if near > straight else -1
+    layers = {"handheld": (("track", 1, 16, 0), ("t2", 1, 8, 0)), "classic": (("sh", 1, 4, 0), ("hi", 1, 2, 0)),
+              }.get(ctx.theme, (("ac", 0.22, 12, 1.4), ("ac", 0.4, 6, 0.7)))
+    crisp = ' shape-rendering="crispEdges"' if ctx.theme in BAND_STEPS else ""
+    body = ""
+    if shape == "rounded":
+        x = x0 if x0 > M + BAND_INSET else x0 + BAND_INSET  # a gutter already sets it apart
+        w = x1 - BAND_INSET - x
+        y, h = min(straight + sign * BAND_INSET, near), abs(near - straight) - BAND_INSET
+        if ctx.theme == "classic":
+            body = panel(x, y, w, h, 'fill="url(#bn)"') + bevel(x, y, w, h, raised=False)
+        else:  # the edge of a second panel shows behind, like a pile of cards
+            cls, opacity = ("t2", 1) if ctx.theme == "handheld" else ("ac", 0.35)
+            inset, moved = (0, 4) if ctx.theme == "handheld" else (12, 6)
+            body = panel(x + inset, y + sign * moved, w - 2 * inset, h, f'class="{cls}" fill-opacity="{opacity}"')
+            body += panel(x, y, w, h, 'fill="url(#bn)"')
+    else:
+        for cls, opacity, gap, phase in layers if shape != "flat" else ():
+            fade = f' fill-opacity="{opacity}"' if opacity < 1 else ""
+            body += f'<path d="{edge_path(shape, x0, x1, straight, near, sign, gap, phase)}" class="{cls}"{fade}{crisp}/>'
+        body += f'<path d="{edge_path(shape, x0, x1, straight, near, sign)}" fill="url(#bn)"{crisp}/>'
+    defs = '<linearGradient id="bn"><stop offset="0" class="bn1"/><stop offset="1" class="bn2"/></linearGradient>'
+    return defs, body
+
+
+def band_sides(gutter=True):
+    """(left, right) of the band inside the window, after the gutter of the themes that have one."""
+    edge_width = 3 if ctx.theme == "classic" else 1
+    return (GUTTER.get(ctx.theme) if gutter else None) or M + edge_width, W - M - edge_width
+
+
 # ───────────────────────── profilestudio/card.py ─────────────────────────
 # What a card is, and the helpers that place its image in README.md.
 
@@ -1640,6 +1872,7 @@ class Card(NamedTuple):
     section: str = ""   # STRINGS key of the heading it goes under; neighbors with the same one share it
     data: tuple = ()    # keys of DATA (github.py): what build() receives besides cfg
     options: dict = {}  # its profile.json keys, as JSON Schema; without a "default", the key is required
+    closing: bool = False  # after extra_sections, at the end of README.md
     check: Callable = None  # check(cfg) -> (path, message) pairs for what the schema of options cannot say
 
 
@@ -1676,6 +1909,121 @@ def own_image(name, mark):
     return [image(name, html.unescape(title.group(1)))]
 
 
+# ───────────────────────── profilestudio/typed.py ─────────────────────────
+# The typed line of the header ("typing"): lines written and erased one at a time, in CSS only.
+#
+# Every character is a <tspan> whose font size goes between 0 and its own. At 0 it takes no room, so the
+# browser places the cursor after the last visible one, whatever font the viewer has: nothing is measured
+# or clipped. The still state is the first line; reduced motion removes the animation and leaves that.
+
+TYPING_LINES = 5
+TYPING_LENGTH = 40  # characters of a line
+TYPING_MIN_SIZE = 11  # font size
+TYPE_MS, ERASE_MS, HOLD_MS, GAP_MS = 70, 35, 1800, 400
+# What the theme writes before the line: (text, class)
+TYPING_PROMPTS = {"terminal": ("$ ", "ac"), "vim": (":", "t2"), "sql": ("db> ", "ac"), "git": ("$ ", "ac"),
+                  "editor": ("// ", "cm"), "ide": ("// ", "cm"), "crt": ("> ", "t2"), "handheld": ("> ", "t2")}
+
+
+def characters(text):
+    """text split where a person would: an emoji sequence, a flag or a letter with its accents is one."""
+    out = []
+    for c in " ".join(text.split()):
+        code = ord(c)
+        joins = (unicodedata.combining(c) or unicodedata.category(c) in ("Mn", "Me", "Mc")
+                 or code == 0x200D or 0xFE00 <= code <= 0xFE0F or 0x1F3FB <= code <= 0x1F3FF or 0xE0020 <= code <= 0xE007F)
+        flag = 0x1F1E6 <= code <= 0x1F1FF and out and len(out[-1]) == 1 and 0x1F1E6 <= ord(out[-1]) <= 0x1F1FF
+        if out and (joins or flag or out[-1][-1] == "\u200d"):
+            out[-1] += c
+        else:
+            out.append(c)
+    return out
+
+
+def typed_width(text, size):
+    """Estimated width in px, prompt and cursor included. Emoji and CJK take more than a letter."""
+    prompt = TYPING_PROMPTS.get(ctx.theme, ("", ""))[0]
+    wide = sum(len(c) > 1 or unicodedata.east_asian_width(c) in "WF" for c in characters(text))
+    letters = len(characters(text)) - wide + len(prompt) + 1
+    return (letters * (0.62 if mono() else 0.58) + wide * 1.4) * size
+
+
+def typed_size(lines, size, width):
+    """The font size, at most size, with which every line fits width."""
+    widest = max(typed_width(line, 1) for line in lines)
+    return min(size, int(width / widest * 2) / 2)
+
+
+def typing_errors(value, width):
+    """What is wrong with "typing". width: px of the text column, or None when it is not known."""
+    if not isinstance(value, list):
+        return
+    for i, line in enumerate(value):
+        if not isinstance(line, str):
+            continue
+        where, length = f"typing[{i}]", len(characters(line))
+        if length > TYPING_LENGTH:
+            yield where, f"{where}: it has {length} characters; use at most {TYPING_LENGTH}, so it is read before it changes."
+        elif width and line.strip() and typed_size([line], TYPING_MIN_SIZE, width) < TYPING_MIN_SIZE:
+            fits = length
+            while fits > 1 and typed_width("".join(characters(line)[:fits]), TYPING_MIN_SIZE) > width:
+                fits -= 1
+            yield where, (f"{where}: it does not fit beside the portrait; write at most {fits} characters "
+                          f"(it has {length}) or lower portrait_width.")
+
+
+def seconds(ms):
+    return f"{ms / 1000:.3f}".rstrip("0").rstrip(".") + "s"
+
+
+def typed_text(x, y, lines, size, cls, weight=None):
+    """The <text> with every line and the cursor, and its <style>. Classes: w0.. lines, i1.. positions, wc."""
+    lines = [characters(line) for line in lines]
+    prompt, prompt_cls = TYPING_PROMPTS.get(ctx.theme, ("", ""))
+    body = f'<tspan class="{prompt_cls}">{esc(prompt)}</tspan>' if prompt else ""
+    alone = len(lines) == 1  # typed once, and it stays
+    for n, line in enumerate(lines):
+        chars = "".join(f'<tspan{f" class={chr(34)}i{i}{chr(34)}" if i else ""}>'
+                        + (esc(c) if alone else f"<tspan>{esc(c)}</tspan>") + "</tspan>" for i, c in enumerate(line))
+        body += f'<tspan class="w{n}">{chars}</tspan>'
+    cursor = "█" if ctx.theme in ("terminal", "vim", "sql", "git", "crt", "handheld") else "|"
+    body += f'<tspan class="wc ac">{cursor}</tspan>'
+    font = "m" if mono() else "f"
+    bold = f' font-weight="{weight}"' if weight else ""
+    text = f'<text x="{x}" y="{y}" font-size="{size:g}" class="{font} {cls}"{bold} xml:space="preserve">{body}</text>'
+    return typing_css([len(line) for line in lines]) + text
+
+
+def typing_css(lengths):
+    """One @keyframes per line: visible during its turn. Characters use it with a delay by position."""
+    longest = max(lengths)
+    if len(lengths) == 1:
+        css = "@keyframes w0{from{font-size:0}}.w0 tspan{animation:w0 1ms step-end backwards}"
+        css += "".join(f"tspan.i{i}{{animation-delay:{seconds(i * TYPE_MS)}}}" for i in range(1, longest))
+        still = ".w0 tspan"
+    else:
+        busy = [n * (TYPE_MS + ERASE_MS) for n in lengths]
+        # A character shows when its two copies of the turn overlap: the one moved later by typing and
+        # the one moved earlier by erasing. They must not meet again on the other side of the loop.
+        others = len(lengths) - 1
+        hold = max([HOLD_MS] + [math.ceil((busy[i] - sum(busy) + busy[i] - (others + 1) * GAP_MS) / others) + 50
+                                for i in range(len(lengths))])
+        total = sum(busy) + len(lengths) * (hold + GAP_MS)
+        css, start = "", 0
+        share = lambda ms: f"{ms / total * 100:.3f}".rstrip("0").rstrip(".") + "%"
+        for n, length in enumerate(busy):
+            end = start + length + hold
+            before = f"0%{{font-size:0}}{share(start)}{{font-size:1em}}" if start else "0%{font-size:1em}"
+            css += f"@keyframes w{n}{{{before}{share(end)}{{font-size:0}}}}.w{n} tspan{{animation:w{n} {total}ms step-end infinite}}"
+            start = end + GAP_MS
+        css += ",".join(f".w{n} tspan tspan" for n in range(1, len(lengths))) + "{font-size:0}"  # still state
+        for i in range(1, longest):  # "tspan.i1" and not ".i1": it has to win over the shorthand of its line
+            css += f"tspan.i{i}{{animation-delay:{seconds(i * TYPE_MS - total)}}}.i{i} tspan{{animation-delay:{seconds(-i * ERASE_MS)}}}"
+        still = ",".join(f".w{n} tspan" for n in range(len(lengths)))
+    return (f"<style>{css}.wc{{animation:wc 1.1s step-end infinite}}@keyframes wc{{50%{{fill-opacity:0}}}}"
+            f"@media (prefers-reduced-motion:reduce){{{still},.wc{{animation:none}}}}</style>")
+
+
 # ───────────────────────── profilestudio/window.py ─────────────────────────
 # The window of each theme: frame with title bar, and section headings.
 
@@ -1710,13 +2058,19 @@ def window_title(name, human, command=None):
     return human
 
 
-def shell(w, h, title=""):
-    """Window frame of the active theme, with its title bar. Returns (defs, body)."""
+WINDOW_RADIUS = {"terminal": 10, "editor": 6, "classic": 0, "win11": 8, "macos": 10, "ide": 8, "vim": 6,
+                 "notebook": 4, "handheld": 4, "crt": 18, "browser": 8, "sql": 8, "git": 8}
+
+
+def shell(w, h, title="", band="", band_end=0):
+    """Window frame of the active theme, with its title bar. Returns (defs, body).
+
+    band: a drawing between the window background and everything else; band_end: where it ends.
+    """
     fw, fh = w - 2 * M, h - 2 * M
-    rx = {"terminal": 10, "editor": 6, "classic": 0, "win11": 8, "macos": 10, "ide": 8, "vim": 6,
-          "notebook": 4, "handheld": 4, "crt": 18, "browser": 8, "sql": 8, "git": 8}[ctx.theme]
+    rx = WINDOW_RADIUS[ctx.theme]
     defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{fw}" height="{fh}" rx="{rx}"/></clipPath>'
-    frame = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>'
+    frame = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>' + band
     cy = M + BAR // 2
     bar_bg = f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="{fw}" height="{BAR}" class="bar"/></g>'
     bar_line = f'<line x1="{M}" y1="{M + BAR}.5" x2="{w - M}" y2="{M + BAR}.5" class="sep" stroke-width="1"/>'
@@ -1769,7 +2123,7 @@ def shell(w, h, title=""):
         y1, y2 = M + BAR + 10, h - M - 10
         if w == W:
             a, b = M + 16, M + 30
-            yb, ym = M + BAR + 70, h - M - 46
+            yb, ym = max(M + BAR + 70, band_end), h - M - 46
             body += f'<line x1="{a}" y1="{y1}" x2="{a}" y2="{y2}" class="l1" stroke-width="2"/>'
             if ym - yb > 50:
                 body += (f'<path d="M{a} {yb}c0 12 {b - a} 8 {b - a} 22V{ym - 22}c0 14 {a - b} 10 {a - b} 22" '
@@ -1844,7 +2198,7 @@ def shell(w, h, title=""):
 
     if ctx.theme == "classic":
         defs += '<linearGradient id="tb" x1="0" x2="1"><stop offset="0" class="tb1"/><stop offset="1" class="tb2"/></linearGradient>'
-        body = f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" class="frame"/>' + bevel(M, M, fw, fh)
+        body = f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" class="frame"/>' + bevel(M, M, fw, fh) + band
         body += f'<rect x="{M + 3}" y="{M + 3}" width="{fw - 6}" height="20" fill="url(#tb)"/>'
         body += t(M + 9, M + 17, title, 12, "tbt", "700")
         for i, glyph in enumerate(("×", "□", "_")):
@@ -1959,8 +2313,32 @@ def image_info(raw):
     raise ValueError("portrait must be a JPEG, PNG or WebP file")
 
 
+def header_columns(portrait, cutout, width, fetch):
+    """(width of the right side, its left edge, width of the text on the left)."""
+    if cutout:
+        box_x = W - M - 12 - width
+        return width, box_x, box_x - 12 - IX
+    side_w = 330 if portrait else (300 if fetch else 0)
+    box_x = W - PX - side_w
+    return side_w, box_x, (box_x + (40 if portrait else -30) - IX) if side_w else IW
+
+
 def header_errors(cfg):
-    """The image files of the header: they must exist and be readable before anything is requested."""
+    """The images of the header, which must exist before anything is requested, and the typed lines."""
+    yield from portrait_errors(cfg)
+    portrait, width = cfg.get("portrait"), cfg.get("portrait_width")
+    room = None
+    if portrait and isinstance(portrait, str) and isinstance(width, (int, float)):
+        try:
+            cutout = image_info((ctx.root / portrait).read_bytes())[0] != "image/jpeg"
+        except (OSError, ValueError, IndexError):
+            pass  # already said
+        else:
+            room = header_columns(portrait, cutout, width, None)[2] - 20 - 14  # the longest prompt of a theme
+    yield from typing_errors(cfg.get("typing"), room)
+
+
+def portrait_errors(cfg):
     portrait, frames, width = cfg.get("portrait"), cfg.get("portrait_frames"), cfg.get("portrait_width")
     if not portrait or not isinstance(portrait, str):
         return
@@ -2013,23 +2391,31 @@ def build_header(cfg):
             anim = json.loads((ctx.root / cfg["portrait_frames"]).read_text(encoding="utf-8-sig"))
             pw, phh = anim["frame_w"], anim["frame_h"]
         pic, cutout = (raw, mime, pw, phh), mime != "image/jpeg"
-    if cutout:
-        side_w = cfg["portrait_width"]
-        box_x = W - M - 12 - side_w
-        text_w = box_x - 12 - IX
-    else:
-        side_w = 330 if portrait else (300 if fetch else 0)
-        box_x = W - PX - side_w
-        text_w = (box_x + (40 if portrait else -30) - IX) if side_w else IW
+    side_w, box_x, text_w = header_columns(portrait, cutout, cfg["portrait_width"], fetch)
     name_size = 38
     bio = wrap(cfg["bio"], 13, text_w - 20)
     pills, pill_rows = layout_chips(cfg["pills"], IX, IX + text_w - 20, size=12.5, pad=12, gap=8)
-    pills_y = top + 140 + (len(bio) - 1) * 19 + 14
+    typing, shape = cfg["typing"], cfg["header_style"]
+    lift = 14 if shape != "default" and ctx.theme == "classic" else 0  # no line over the name: less air there
+    typing_y = top + 138 - lift  # under the role
+    bio_y = top + 140 - lift + (26 if typing else 0)
+    near = bio_y - 10  # with a band: its edge, at the point closest to the text
+    if shape != "default":
+        bio_y = near + BAND_EXTENT[shape] + 26
+    pills_y = bio_y + (len(bio) - 1) * 19 + 14
     ph = pills_y + pill_rows * 34 - 6 + 24 - top
     if fetch:
         ph = max(ph, 52 + len(fetch) * 21 + 36)
     h = top + ph + 16 + M
-    defs, body = shell(W, h, title=header_title(cfg))
+    band_defs = band_body = band_rules = ""
+    if shape != "default":
+        left, right = band_sides()
+        if fetch and not pic:  # the panel keeps the plain window, where its colors can be read
+            right = box_x - 14
+        band_defs, band_body = band(shape, left, right, M + (23 if ctx.theme == "classic" else BAR), near)
+        band_rules = banner_css()
+    defs, body = shell(W, h, header_title(cfg), band_body, near + BAND_EXTENT[shape] if band_body else 0)
+    defs += band_defs
     recolor = ""
     if pic and retro():  # luminance mapped to the theme's palette
         if ctx.theme == "handheld":
@@ -2081,7 +2467,7 @@ def build_header(cfg):
         img_w, fade, shift = side_w, 130, 50
         iy, ih = M + BAR + 1, h - 2 * M - BAR - 1  # the window area under the title bar
         scaled_w = ih * pw / phh
-        shift = min(shift, scaled_w - img_w)
+        shift = min(shift, scaled_w - img_w - (PX - M if band_body else 0))  # a band would show at the right of a narrow image
         defs += (
             f'<clipPath id="pc"><rect x="{M}" y="{iy}" width="{W - 2 * M}" height="{ih}"/></clipPath>'
             f'<linearGradient id="pf" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
@@ -2103,72 +2489,96 @@ def build_header(cfg):
         sy = top + 80 + len(fetch) * 21 - 6
         for i, cls in enumerate(("c-blue", "c-cyan", "c-green", "c-purple", "k1", "k2", "k3", "t2")):
             body += f'<rect x="{fx + i * 24}" y="{sy}" width="20" height="12" rx="2" class="{cls}"/>'
+    body += '<g class="bnr">' if band_body else ""
+
+    def sized(text, size):
+        """size, or less on a band: its light text could not be read past the end of it."""
+        widest = text_width(text, 1, bold=True, mono=mono())
+        return min(size, max(8, int(text_w / widest * 2) / 2)) if band_body and text else size
+
     if term():
         body += t(IX, top + 40, "$", 13, "ac", "700", mono=True) + t(IX + 16, top + 40, "whoami", 13, "t2", "700", mono=True)
-        body += t(IX, top + 86, cfg["name"], name_size, "ac", "800", mono=True)
-        cursor_x = IX + text_width(cfg["name"], name_size, mono=True) * 0.92 + 8
-        body += f'<rect x="{cursor_x:.0f}" y="{top + 58}" width="16" height="32" class="ac" fill-opacity=".85"/>'
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size), "ac", "800", mono=True)
+        cursor_x = IX + text_width(cfg["name"], sized(cfg["name"], name_size), mono=True) * 0.92 + 8
+        if not typing:  # the cursor is where the text is being typed
+            body += f'<rect x="{cursor_x:.0f}" y="{top + 58}" width="16" height="32" class="ac" fill-opacity=".85"/>'
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "editor":
         body += t(IX, top + 40, "// whoami", 13, "cm", mono=True)
-        body += t(IX, top + 86, cfg["name"], 36, "fn", "700", mono=True)
-        body += t(IX, top + 112, f'"{cfg["role"]}"', 14, "str", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], 36), "fn", "700", mono=True)
+        body += t(IX, top + 112, f'"{cfg["role"]}"', sized(cfg["role"] + "  ", 14), "str", mono=True)
     elif ctx.theme == "browser":
         body += t(IX, top + 40, "@" + handle.lower(), 12.5, "t2", "600")
-        nw = len(cfg["name"]) * 36 * 0.54
+        nw = len(cfg["name"]) * sized(cfg["name"], 36) * 0.54
         body += f'<rect x="{IX - 5}.5" y="{top + 53}.5" width="{nw + 10:.0f}" height="40" rx="2" class="insp" stroke-width="1" stroke-dasharray="3 2"/>'
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 36), "t1", "700")
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 15), "ac", "600")
     elif ctx.theme == "sql":
         body += code(IX, top + 40, [("db> ", "ac"), ("SELECT ", "kw"), ("name, role ", "t1"), ("FROM ", "kw"), ("me;", "t1")], 13)
-        body += t(IX, top + 86, cfg["name"], name_size - 2, "ac", "800", mono=True)
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size - 2), "ac", "800", mono=True)
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "git":
         body += code(IX, top + 40, [("commit ", "t2"), (short_hash(handle), "hash"), (" (", "ref"), ("HEAD -> ", "head"), ("main", "br"), (")", "ref")], 13)
-        body += t(IX, top + 86, cfg["name"], name_size - 2, "ac", "800", mono=True)
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size - 2), "ac", "800", mono=True)
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "ide":
         body += t(IX, top + 40, "/** whoami */", 13, "cm", mono=True)
-        body += t(IX, top + 86, cfg["name"], 36, "fn", "700", mono=True)
-        body += t(IX, top + 112, f'"{cfg["role"]}"', 14, "str", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], 36), "fn", "700", mono=True)
+        body += t(IX, top + 112, f'"{cfg["role"]}"', sized(cfg["role"] + "  ", 14), "str", mono=True)
     elif ctx.theme == "vim":
         body += t(IX, top + 40, ":e README.md", 13, "t2", "700", mono=True)
-        body += t(IX, top + 86, cfg["name"], name_size, "ac", "800", mono=True)
-        body += f'<rect x="{IX}" y="{top + 98}" width="9" height="18" class="ac" fill-opacity=".85"/>'
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size), "ac", "800", mono=True)
+        if not typing:  # on a band the text is as light as the cursor: only its outline
+            body += f'<rect x="{IX}" y="{top + 98}" width="9" height="18" class="{"bo" if band_body else "ac"}" fill-opacity=".85"/>'
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "notebook":
         body += t(IX, top + 40, "[*]:", 12.5, "t2", mono=True) + t(IX + 40, top + 40, "%whoami", 12.5, "kw", "700", mono=True)
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 36), "t1", "700")
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 15), "ac", "600")
     elif ctx.theme == "handheld":
         body += t(IX, top + 40, "▶ START", 12.5, "t2", "700", mono=True, extra='letter-spacing="2"')
-        body += t(IX, top + 84, cfg["name"], 32, "t1", "800", mono=True)
-        body += t(IX, top + 110, cfg["role"], 14, "ac", "700", mono=True)
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 32), "t1", "800", mono=True)
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 14), "ac", "700", mono=True)
     elif ctx.theme == "crt":
         body += t(IX, top + 40, "READY.", 16, "t2", mono=True)
         # the cursor is a tspan, so it follows the name whatever font the viewer has
-        name = t(IX, top + 86, cfg["name"], 40, "ac", "700", mono=True)
-        body += name[:-7] + '<tspan class="cur">█</tspan></text>'
-        body += ("<style>.cur{animation:cur 1.1s linear infinite}"  # CSS, so reduced motion can stop it
-                 "@keyframes cur{0%,33.333%{fill-opacity:1}66.667%,100%{fill-opacity:0}}"
-                 "@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>")
-        body += t(IX, top + 112, cfg["role"], 17, "t1", mono=True)
+        name = t(IX, top + 86, cfg["name"], sized(cfg["name"], 40), "ac", "700", mono=True)
+        body += name if typing else name[:-7] + '<tspan class="cur">█</tspan></text>'
+        body += "" if typing else (
+            "<style>.cur{animation:cur 1.1s linear infinite}"  # CSS, so reduced motion can stop it
+            "@keyframes cur{0%,33.333%{fill-opacity:1}66.667%,100%{fill-opacity:0}}"
+            "@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>")
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 17), "t1", mono=True)
     elif ctx.theme == "classic":
-        body += t(IX, top + 82, cfg["name"], 32, "t1", "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "700")
+        body += t(IX, top + 82 - lift, cfg["name"], sized(cfg["name"], 32), "t1", "700")
+        body += t(IX, top + 110 - lift, cfg["role"], sized(cfg["role"], 15), "ac", "700")
     else:  # win11, macos
         body += t(IX, top + 40, "@" + handle.lower(), 12.5, "t2", "600")
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "600" if ctx.theme == "win11" else "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 36), "t1", "600" if ctx.theme == "win11" else "700")
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 15), "ac", "600")
+    if typing:
+        size = typed_size(typing, {"crt": 17, "handheld": 14}.get(ctx.theme, 15), text_w - 20)
+        by_role = ctx.theme in ("win11", "macos", "browser", "notebook", "classic")  # their role has the accent
+        body += typed_text(IX, typing_y, typing, size, "t1", None if by_role else "600")
+    body += "</g>" if band_body else ""
     for i, line in enumerate(bio):
-        body += t(IX, top + 140 + i * 19, line, 14 if ctx.theme == "crt" else 13, "t1" if ctx.theme in ("classic", "handheld", "crt") else "t2",
+        body += t(IX, bio_y + i * 19, line, 14 if ctx.theme == "crt" else 13, "t1" if ctx.theme in ("classic", "handheld", "crt") else "t2",
                   mono=ctx.theme in ("vim", "crt", "sql"))
     body += draw_chips(pills, pills_y + 2, h=28, row_gap=6, size=12.5, pill=True, tcls="ac")
-    return {"header.svg": svg(W, h, f"{cfg['name']}: {cfg['role']}", body, defs)}
+    return {"header.svg": svg(W, h, f"{cfg['name']}: {cfg['role']}", body, defs, band_rules)}
+
+
+HEADER_ALT_LIMIT = 450  # characters, with the typed lines; the quality report warns over 500
 
 
 def header_readme(cfg):
-    return [image("header.svg", f"{cfg['name']}: {cfg['role']}. {cfg['bio']}")]
+    alt = f"{cfg['name']}: {cfg['role']}. {cfg['bio']}"
+    for i, line in enumerate(cfg["typing"]):  # as many as fit in a text that is still short to listen to
+        more = (" · " if i else " ") + " ".join(line.split())
+        if len(alt) + len(more) > HEADER_ALT_LIMIT:
+            break
+        alt += more
+    return [image("header.svg", alt)]
 
 
 HEADER_CARD = Card(
@@ -2182,6 +2592,13 @@ HEADER_CARD = Card(
         "role": {"type": "string", "description": "One line under the name."},
         "bio": {"type": "string", "description": "Two or three short sentences, about 180 characters."},
         "pills": {"type": "array", "items": {"type": "string"}, "description": "4 to 6 short tags under the bio."},
+        "header_style": {"type": "string", "enum": list(HEADER_STYLES), "default": "default",
+                         "description": "Band behind the name with a gradient of the theme's accent: wave, slice or "
+                                        "rounded. default draws none."},
+        "typing": {"type": "array", "default": [], "maxItems": TYPING_LINES,
+                   "items": {"type": "string", "pattern": r"^[^\x00-\x1f]*[^\s\x00-\x1f][^\x00-\x1f]*$"},
+                   "description": "Short lines, 40 characters at most, typed one at a time under the role. With reduced "
+                                  "motion only the first one is shown."},
         "portrait": {"type": ["string", "null"], "default": None,
                      "description": "Image for the right side: a path from the root of the repository."},
         "portrait_frames": {"type": ["string", "null"], "default": None,
@@ -3154,6 +3571,75 @@ HABITS_CARD = Card(
 )
 
 
+# ───────────────────────── profilestudio/cards/footer.py ─────────────────────────
+# Footer: a strip that closes the README, with the band of the header upside down.
+#
+# Off by default. The idea of a banner and its matching footer comes from capsule-render (MIT).
+# See openspec/changes/add-header-styles/design.md.
+
+FOOTER_FILE = "footer.svg"
+FOOTER_MARK = "<metadata>profilestudio:footer</metadata>"  # only a file with it is deleted
+PANEL_LIFT = 4  # the rounded panel stops before the edge of the window: its text goes up half of it
+
+
+def footer_texts(cfg):
+    """(left, right): the text of the option, or the name; and the address of the profile."""
+    text = cfg["footer"] if isinstance(cfg["footer"], str) else cfg["name"]
+    return " ".join(text.split()), f"github.com/{ctx.login}"
+
+
+def build_footer(cfg):
+    if not cfg["footer"]:
+        remove_own(FOOTER_FILE, FOOTER_MARK)
+        return {}
+    left, right = footer_texts(cfg)
+    size, small = 15, 13
+    shown = fit(left, size, IW * 0.92)
+    two_lines = text_width(shown, size, bold=True, mono=mono()) + text_width(right, small, mono=mono()) + 24 > IW
+    shape = "flat" if cfg["header_style"] == "default" else cfg["header_style"]
+    text_h = 72 if two_lines else 50
+    air = 0 if shape == "flat" else 8 if shape == "rounded" else 12  # plain window over the band
+    near = M + air + BAND_EXTENT[shape]  # the highest text stays under this line
+    bottom = near + text_h
+    h = bottom + M
+    radius, (x0, x1) = WINDOW_RADIUS[ctx.theme], band_sides(gutter=False)
+    edge_width = x0 - M
+    defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{W - 2 * M}" height="{h - 2 * M}" rx="{radius}"/></clipPath>'
+    classic = ctx.theme == "classic"
+    frame = f'<rect x="{M}.5" y="{M}.5" width="{W - 2 * M - 1}" height="{h - 2 * M - 1}" rx="{radius}" class="frame" stroke-width="1"/>'
+    band_defs, drawing = band(shape, x0, x1, bottom - edge_width, near)
+    body = FOOTER_MARK + frame + (bevel(M, M, W - 2 * M, h - 2 * M) if classic else "")
+    body += f'<g clip-path="url(#fc)">{drawing}</g><g class="bnr">'
+    y = near + (28 if two_lines else 30) - (PANEL_LIFT if shape == "rounded" else 0)
+    body += t(IX, y, shown, size, "t1", "700", mono=mono())
+    if two_lines:
+        body += t(IX, y + 22, right, small, "t1", mono=mono())
+    else:
+        body += t(W - IX, y, right, small, "t1", anchor="end", mono=mono())
+    return {FOOTER_FILE: svg(W, h, f"{left} · {right}", body + "</g>", defs + band_defs, banner_css())}
+
+
+def footer_readme(cfg):
+    return [image(FOOTER_FILE, " · ".join(footer_texts(cfg)))] if cfg["footer"] else []
+
+
+FOOTER_CARD = Card(
+    id="footer",
+    name="Footer",
+    build=build_footer,
+    readme=footer_readme,
+    closing=True,
+    options={
+        "footer": {
+            "default": False,
+            "anyOf": [{"type": "boolean"}, {"type": "null"},
+                      {"type": "string", "pattern": r"^[^\x00-\x1f]*[^\s\x00-\x1f][^\x00-\x1f]*$"}],
+            "description": "Closing banner that matches header_style: true shows the name, a text shows that text. Both "
+                           "add the address of the profile."},
+    },
+)
+
+
 # ───────────────────────── profilestudio/registry.py ─────────────────────────
 # The cards of a profile, in the order of README.md, and the options that belong to no card.
 
@@ -3167,6 +3653,7 @@ CARDS = (
     TOOLKIT_CARD,
     ACTIVITY_CARD,
     HABITS_CARD,
+    FOOTER_CARD,
 )
 
 COLOR_PATTERN = rf"^\s*(?:{COLOR.pattern})\s*$"
@@ -3433,7 +3920,7 @@ def readme_text(cfg):
     """README.md built from profile.json, so texts live in one place."""
     out, section = [], ""
     for card in CARDS:
-        lines = card.readme(cfg)
+        lines = [] if card.closing else card.readme(cfg)
         if not lines:  # a card may have nothing to show: no heading for it either
             continue
         if card.section != section:
@@ -3442,6 +3929,9 @@ def readme_text(cfg):
         out += [*lines, ""]
     for extra in cfg["extra_sections"]:  # content kept from the previous README
         out += [f"## {extra['heading']}", "", extra["html"].strip(), ""]
+    for card in CARDS:
+        lines = card.readme(cfg) if card.closing else []
+        out += [*lines, ""] if lines else []
     badge = cfg["made_with"]
     for credit in cfg["credits"]:  # attribution for third-party art, always visible
         if badge and ("github-profile-readme-generator" in credit or "ProfileStudio/ProfileStudio" in credit):
@@ -3836,7 +4326,10 @@ def main():
         print("  README.md")
     build_preview(cfg)
     print("  preview.html")
-    report = check_quality(ctx.root, current_readme(cfg), palette_report(), {f"assets/{name}" for name in files})
+    contrast_warnings = palette_report()
+    if cfg["header_style"] != "default" or cfg["footer"]:
+        contrast_warnings += banner_report()
+    report = check_quality(ctx.root, current_readme(cfg), contrast_warnings, {f"assets/{name}" for name in files})
     print(printable("\n".join(report), sys.stdout))
 
 

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="104" viewBox="0 0 840 104" role="img" aria-label="Nova Testfield · github.com/fixture-small-user"><title>Nova Testfield · github.com/fixture-small-user</title><style>
+.f{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace}
+.frame{fill:#fbfbf8;stroke:#d6d3c9}.bar{fill:#efede6}
+.tile{fill:#f4f2ec;stroke:#dcd8cc}
+.chip{fill:#f1efe8;stroke:#d6d3c9}
+.pill{fill:none;stroke:#0b7fa8}
+.track{fill:#e7e4dc}.trk{stroke:#e7e4dc}
+.t1{fill:#24292f}.t2{fill:#6a6f78}.ac{fill:#0b7fa8}
+.c-blue{fill:#0b7fa8}.c-cyan{fill:#3f7d1c}.c-purple{fill:#7c3aed}.c-green{fill:#9a6700}
+.sep{stroke:#dcd8cc}
+.d-prod{fill:#3f7d1c}.d-proto{fill:#9a6700}
+.k1{fill:#ff5f57}.k2{fill:#febc2e}.k3{fill:#28c840}
+.h0{fill:#e7e4dc}.h1,.h2,.h3,.h4{fill:#0b7fa8}.h1{fill-opacity:.35}.h2{fill-opacity:.6}.h3{fill-opacity:.82}
+@media (prefers-color-scheme:dark){
+.frame{fill:#0f1117;stroke:#2a2f3a}.bar{fill:#161a22}
+.tile{fill:#131722;stroke:#262c3a}
+.chip{fill:#161b26;stroke:#2a3142}
+.pill{stroke:#7dcfff}
+.track{fill:#1d2230}.trk{stroke:#1d2230}
+.t1{fill:#c0caf5}.t2{fill:#7a829e}.ac{fill:#7dcfff}
+.c-blue{fill:#7dcfff}.c-cyan{fill:#9ece6a}.c-purple{fill:#bb9af7}.c-green{fill:#e0af68}
+.sep{stroke:#262c3a}
+.d-prod{fill:#9ece6a}.d-proto{fill:#e0af68}
+.h0{fill:#1d2230}.h1,.h2,.h3,.h4{fill:#7dcfff}}
+.bn1{stop-color:#167799}.bn2{stop-color:#0e4a5f}.bnr text,.bnr tspan,.bnr rect{fill:#fbfbf8;fill-opacity:1}.bnr .insp,.bnr .bo{fill:none;stroke:#fbfbf8}@media (prefers-color-scheme:dark){.bn1{stop-color:#12567e}.bn2{stop-color:#0b354e}.bnr text,.bnr tspan,.bnr rect{fill:#c0caf5;fill-opacity:1}.bnr .insp,.bnr .bo{fill:none;stroke:#c0caf5}}</style><defs><clipPath id="fc"><rect x="6" y="6" width="828" height="92" rx="10"/></clipPath><linearGradient id="bn"><stop offset="0" class="bn1"/><stop offset="1" class="bn2"/></linearGradient></defs><metadata>profilestudio:footer</metadata><rect x="6.5" y="6.5" width="827" height="91" rx="10" class="frame" stroke-width="1"/><g clip-path="url(#fc)"><path d="M7 97H833V18H823H811V21H799H787H775V24H763H751H739V27H727H715V30H703H691V33H679H667H655V36H643H631H619H607H595H583H571H559V33H547H535H523H511V30H499H487V27H475H463V24H451H439H427V21H415H403H391V18H379H367H355H343H331H319H307H295V21H283H271H259V24H247H235H223V27H211H199V30H187H175V33H163H151H139V36H127H115H103H91H79H67H55H43V33H31H19H7z" class="ac" fill-opacity="0.22" shape-rendering="crispEdges"/><path d="M7 97H833V24H823H811H799H787H775H763H751V27H739H727H715V30H703H691V33H679H667H655V36H643H631V39H619H607H595V42H583H571H559H547H535H523H511H499V39H487H475H463V36H451H439H427V33H415H403V30H391H379H367V27H355H343H331V24H319H307H295H283H271H259H247H235V27H223H211H199V30H187H175V33H163H151H139V36H127H115V39H103H91H79V42H67H55H43H31H19H7z" class="ac" fill-opacity="0.4" shape-rendering="crispEdges"/><path d="M7 97H833V33H823H811H799V30H787H775H763H751H739H727H715H703H691V33H679H667H655V36H643H631V39H619H607V42H595H583H571V45H559H547H535V48H523H511H499H487H475H463H451H439V45H427H415H403V42H391H379H367V39H355H343V36H331H319V33H307H295H283H271V30H259H247H235H223H211H199H187H175V33H163H151H139V36H127H115V39H103H91V42H79H67H55V45H43H31H19V48H7z" fill="url(#bn)" shape-rendering="crispEdges"/></g><g class="bnr"><text x="46" y="78" font-size="15" class="m t1" font-weight="700" >Nova Testfield</text><text x="794" y="78" font-size="13" class="m t1" text-anchor="end" >github.com/fixture-small-user</text></g></svg>

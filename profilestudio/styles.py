@@ -1,17 +1,20 @@
 """The CSS of a run: theme, accent, custom colors and contrast warnings."""
+import colorsys
 import re
 
 from .hints import suggestion
 from .state import ctx
 from .themes import ACCENTS, CRT_PHOSPHOR, HEATMAP_COLORBLIND, STYLES
 
+LIGHT_BLOCK = re.compile(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", re.S)
 DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme:dark\)\{(.*?\})\}", re.S)
 
 
-def style():
+def style(card_css=""):
+    """card_css: rules of one card, written like the theme's: light first, then a dark block."""
     light, dark = ACCENTS.get(ctx.accent, ACCENTS["cyan"])
     css = STYLES[ctx.theme]
-    extra = heatmap_css() + override_css()  # "theme_overrides" comes last, so it wins
+    extra = card_css + heatmap_css() + override_css()  # "theme_overrides" comes last, so it wins
     if extra:
         css = css.replace("</style>", extra + "</style>")
     css = css.replace("@AL@", light).replace("@AD@", dark).replace("@P@", phosphor())
@@ -182,18 +185,40 @@ def override_css():
     return out
 
 
-def luminance(hex_color):
-    h = hex_color.strip().lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    if not re.fullmatch(r"[0-9a-fA-F]{6}", h):
+def rgb(color):
+    """(r, g, b) from 0 to 255 of a #hex, rgb() or hsl() color, or None. Transparency is ignored."""
+    text = color.strip().lower()
+    if text.startswith("#"):
+        h = text[1:]
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) if re.fullmatch(r"[0-9a-f]{6}", h) else None
+    found = re.fullmatch(r"(rgb|hsl)a?\(([0-9.,%\s]+)\)", text)
+    parts = re.findall(r"(\d+\.?\d*|\.\d+)(%?)", found.group(2)) if found else []
+    if len(parts) < 3:
+        return None
+    numbers = [float(n) for n, _ in parts[:3]]
+    if found.group(1) == "hsl":
+        hue, saturation, light = numbers
+        channels = colorsys.hls_to_rgb(hue % 360 / 360, min(light, 100) / 100, min(saturation, 100) / 100)
+        return tuple(c * 255 for c in channels)
+    return tuple(min(n * 2.55 if percent else n, 255) for n, (_, percent) in zip(numbers, parts))
+
+
+def hex_color(channels):
+    return "#" + "".join(f"{round(c):02x}" for c in channels)
+
+
+def luminance(color):
+    channels = rgb(color)
+    if channels is None:
         return None
 
     def ch(v):
         v /= 255
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
-    r, g, b = (ch(int(h[i:i + 2], 16)) for i in (0, 2, 4))
+    r, g, b = map(ch, channels)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
@@ -205,16 +230,25 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def css_fill(css, cls):
-    """The fill that css gives to a class, or None."""
-    found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])fill:([^;}]+)", css)
+def css_fill(css, cls, prop="fill"):
+    """The fill that css gives to a class, or None. prop: another property that holds a color."""
+    found = re.findall(r"(?:^|[}\s,])" + re.escape(cls) + r"(?=[{,])[^{]*\{[^}]*?(?<![-\w])" + prop + ":([^;}]+)", css)
     return found[-1].strip() if found else None
 
 
 def palettes():
     """The CSS of each palette the run draws: (light or the only one, dark or "")."""
-    css = re.sub(r"@media \(prefers-color-scheme:light\)\{(.*?\})\}", r"\1", style(), flags=re.S)
+    css = LIGHT_BLOCK.sub(r"\1", style())
     return DARK_BLOCK.sub("", css), "".join(DARK_BLOCK.findall(css))
+
+
+def viewed_css(card_css):
+    """{"light" and "dark", or "": every rule that applies in that palette, in order, so the last one wins}."""
+    css = style(card_css)
+    light = DARK_BLOCK.sub("", LIGHT_BLOCK.sub(r"\1", css))
+    if not DARK_BLOCK.search(css):
+        return {"": light}
+    return {"light": light, "dark": LIGHT_BLOCK.sub("", DARK_BLOCK.sub(r"\1", css))}
 
 
 def fills(cls):

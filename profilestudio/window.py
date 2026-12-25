@@ -37,13 +37,19 @@ def window_title(name, human, command=None):
     return human
 
 
-def shell(w, h, title=""):
-    """Window frame of the active theme, with its title bar. Returns (defs, body)."""
+WINDOW_RADIUS = {"terminal": 10, "editor": 6, "classic": 0, "win11": 8, "macos": 10, "ide": 8, "vim": 6,
+                 "notebook": 4, "handheld": 4, "crt": 18, "browser": 8, "sql": 8, "git": 8}
+
+
+def shell(w, h, title="", band="", band_end=0):
+    """Window frame of the active theme, with its title bar. Returns (defs, body).
+
+    band: a drawing between the window background and everything else; band_end: where it ends.
+    """
     fw, fh = w - 2 * M, h - 2 * M
-    rx = {"terminal": 10, "editor": 6, "classic": 0, "win11": 8, "macos": 10, "ide": 8, "vim": 6,
-          "notebook": 4, "handheld": 4, "crt": 18, "browser": 8, "sql": 8, "git": 8}[ctx.theme]
+    rx = WINDOW_RADIUS[ctx.theme]
     defs = f'<clipPath id="fc"><rect x="{M}" y="{M}" width="{fw}" height="{fh}" rx="{rx}"/></clipPath>'
-    frame = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>'
+    frame = f'<rect x="{M}.5" y="{M}.5" width="{fw - 1}" height="{fh - 1}" rx="{rx}" class="frame" stroke-width="1"/>' + band
     cy = M + BAR // 2
     bar_bg = f'<g clip-path="url(#fc)"><rect x="{M}" y="{M}" width="{fw}" height="{BAR}" class="bar"/></g>'
     bar_line = f'<line x1="{M}" y1="{M + BAR}.5" x2="{w - M}" y2="{M + BAR}.5" class="sep" stroke-width="1"/>'
@@ -96,7 +102,7 @@ def shell(w, h, title=""):
         y1, y2 = M + BAR + 10, h - M - 10
         if w == W:
             a, b = M + 16, M + 30
-            yb, ym = M + BAR + 70, h - M - 46
+            yb, ym = max(M + BAR + 70, band_end), h - M - 46
             body += f'<line x1="{a}" y1="{y1}" x2="{a}" y2="{y2}" class="l1" stroke-width="2"/>'
             if ym - yb > 50:
                 body += (f'<path d="M{a} {yb}c0 12 {b - a} 8 {b - a} 22V{ym - 22}c0 14 {a - b} 10 {a - b} 22" '
@@ -171,7 +177,7 @@ def shell(w, h, title=""):
 
     if ctx.theme == "classic":
         defs += '<linearGradient id="tb" x1="0" x2="1"><stop offset="0" class="tb1"/><stop offset="1" class="tb2"/></linearGradient>'
-        body = f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" class="frame"/>' + bevel(M, M, fw, fh)
+        body = f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" class="frame"/>' + bevel(M, M, fw, fh) + band
         body += f'<rect x="{M + 3}" y="{M + 3}" width="{fw - 6}" height="20" fill="url(#tb)"/>'
         body += t(M + 9, M + 17, title, 12, "tbt", "700")
         for i, glyph in enumerate(("×", "□", "_")):

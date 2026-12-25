@@ -104,7 +104,8 @@ def t(x, y, s, size=13, cls="t1", weight=None, anchor=None, extra="", mono=False
     return f"<text {attrs} {extra}>{esc(s)}</text>"
 
 
-def svg(w, h, title, body, defs=""):
+def svg(w, h, title, body, defs="", css=""):
+    """css: rules of this card only, as style() takes them."""
     if ctx.theme == "crt":
         defs += (
             '<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4" result="b"/>'
@@ -119,7 +120,7 @@ def svg(w, h, title, body, defs=""):
                 f'<rect x="{M}" y="{M}" width="{fw}" height="{fh}" fill="url(#vig)"/></g>')
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
-        f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>{style()}'
+        f'role="img" aria-label="{esc(title)}"><title>{esc(title)}</title>{style(css)}'
         f"<defs>{defs}</defs>{body}</svg>\n"
     )
 

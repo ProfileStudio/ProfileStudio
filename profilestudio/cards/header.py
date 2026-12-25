@@ -2,11 +2,13 @@
 import base64
 import json
 
+from ..banner import BAND_EXTENT, HEADER_STYLES, band, band_sides, banner_css
 from ..card import Card, image
 from ..drawing import BAR, IW, IX, M, PX, W, code, draw_chips, layout_chips, svg, t, text_width, wrap
 from ..state import ctx
-from ..styles import phosphor, retro, term
+from ..styles import mono, phosphor, retro, term
 from ..themes import HANDHELD
+from ..typed import TYPING_LINES, typed_size, typed_text, typing_errors
 from ..window import shell, short_hash
 
 
@@ -34,8 +36,32 @@ def image_info(raw):
     raise ValueError("portrait must be a JPEG, PNG or WebP file")
 
 
+def header_columns(portrait, cutout, width, fetch):
+    """(width of the right side, its left edge, width of the text on the left)."""
+    if cutout:
+        box_x = W - M - 12 - width
+        return width, box_x, box_x - 12 - IX
+    side_w = 330 if portrait else (300 if fetch else 0)
+    box_x = W - PX - side_w
+    return side_w, box_x, (box_x + (40 if portrait else -30) - IX) if side_w else IW
+
+
 def header_errors(cfg):
-    """The image files of the header: they must exist and be readable before anything is requested."""
+    """The images of the header, which must exist before anything is requested, and the typed lines."""
+    yield from portrait_errors(cfg)
+    portrait, width = cfg.get("portrait"), cfg.get("portrait_width")
+    room = None
+    if portrait and isinstance(portrait, str) and isinstance(width, (int, float)):
+        try:
+            cutout = image_info((ctx.root / portrait).read_bytes())[0] != "image/jpeg"
+        except (OSError, ValueError, IndexError):
+            pass  # already said
+        else:
+            room = header_columns(portrait, cutout, width, None)[2] - 20 - 14  # the longest prompt of a theme
+    yield from typing_errors(cfg.get("typing"), room)
+
+
+def portrait_errors(cfg):
     portrait, frames, width = cfg.get("portrait"), cfg.get("portrait_frames"), cfg.get("portrait_width")
     if not portrait or not isinstance(portrait, str):
         return
@@ -88,23 +114,31 @@ def build_header(cfg):
             anim = json.loads((ctx.root / cfg["portrait_frames"]).read_text(encoding="utf-8-sig"))
             pw, phh = anim["frame_w"], anim["frame_h"]
         pic, cutout = (raw, mime, pw, phh), mime != "image/jpeg"
-    if cutout:
-        side_w = cfg["portrait_width"]
-        box_x = W - M - 12 - side_w
-        text_w = box_x - 12 - IX
-    else:
-        side_w = 330 if portrait else (300 if fetch else 0)
-        box_x = W - PX - side_w
-        text_w = (box_x + (40 if portrait else -30) - IX) if side_w else IW
+    side_w, box_x, text_w = header_columns(portrait, cutout, cfg["portrait_width"], fetch)
     name_size = 38
     bio = wrap(cfg["bio"], 13, text_w - 20)
     pills, pill_rows = layout_chips(cfg["pills"], IX, IX + text_w - 20, size=12.5, pad=12, gap=8)
-    pills_y = top + 140 + (len(bio) - 1) * 19 + 14
+    typing, shape = cfg["typing"], cfg["header_style"]
+    lift = 14 if shape != "default" and ctx.theme == "classic" else 0  # no line over the name: less air there
+    typing_y = top + 138 - lift  # under the role
+    bio_y = top + 140 - lift + (26 if typing else 0)
+    near = bio_y - 10  # with a band: its edge, at the point closest to the text
+    if shape != "default":
+        bio_y = near + BAND_EXTENT[shape] + 26
+    pills_y = bio_y + (len(bio) - 1) * 19 + 14
     ph = pills_y + pill_rows * 34 - 6 + 24 - top
     if fetch:
         ph = max(ph, 52 + len(fetch) * 21 + 36)
     h = top + ph + 16 + M
-    defs, body = shell(W, h, title=header_title(cfg))
+    band_defs = band_body = band_rules = ""
+    if shape != "default":
+        left, right = band_sides()
+        if fetch and not pic:  # the panel keeps the plain window, where its colors can be read
+            right = box_x - 14
+        band_defs, band_body = band(shape, left, right, M + (23 if ctx.theme == "classic" else BAR), near)
+        band_rules = banner_css()
+    defs, body = shell(W, h, header_title(cfg), band_body, near + BAND_EXTENT[shape] if band_body else 0)
+    defs += band_defs
     recolor = ""
     if pic and retro():  # luminance mapped to the theme's palette
         if ctx.theme == "handheld":
@@ -156,7 +190,7 @@ def build_header(cfg):
         img_w, fade, shift = side_w, 130, 50
         iy, ih = M + BAR + 1, h - 2 * M - BAR - 1  # the window area under the title bar
         scaled_w = ih * pw / phh
-        shift = min(shift, scaled_w - img_w)
+        shift = min(shift, scaled_w - img_w - (PX - M if band_body else 0))  # a band would show at the right of a narrow image
         defs += (
             f'<clipPath id="pc"><rect x="{M}" y="{iy}" width="{W - 2 * M}" height="{ih}"/></clipPath>'
             f'<linearGradient id="pf" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
@@ -178,72 +212,96 @@ def build_header(cfg):
         sy = top + 80 + len(fetch) * 21 - 6
         for i, cls in enumerate(("c-blue", "c-cyan", "c-green", "c-purple", "k1", "k2", "k3", "t2")):
             body += f'<rect x="{fx + i * 24}" y="{sy}" width="20" height="12" rx="2" class="{cls}"/>'
+    body += '<g class="bnr">' if band_body else ""
+
+    def sized(text, size):
+        """size, or less on a band: its light text could not be read past the end of it."""
+        widest = text_width(text, 1, bold=True, mono=mono())
+        return min(size, max(8, int(text_w / widest * 2) / 2)) if band_body and text else size
+
     if term():
         body += t(IX, top + 40, "$", 13, "ac", "700", mono=True) + t(IX + 16, top + 40, "whoami", 13, "t2", "700", mono=True)
-        body += t(IX, top + 86, cfg["name"], name_size, "ac", "800", mono=True)
-        cursor_x = IX + text_width(cfg["name"], name_size, mono=True) * 0.92 + 8
-        body += f'<rect x="{cursor_x:.0f}" y="{top + 58}" width="16" height="32" class="ac" fill-opacity=".85"/>'
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size), "ac", "800", mono=True)
+        cursor_x = IX + text_width(cfg["name"], sized(cfg["name"], name_size), mono=True) * 0.92 + 8
+        if not typing:  # the cursor is where the text is being typed
+            body += f'<rect x="{cursor_x:.0f}" y="{top + 58}" width="16" height="32" class="ac" fill-opacity=".85"/>'
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "editor":
         body += t(IX, top + 40, "// whoami", 13, "cm", mono=True)
-        body += t(IX, top + 86, cfg["name"], 36, "fn", "700", mono=True)
-        body += t(IX, top + 112, f'"{cfg["role"]}"', 14, "str", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], 36), "fn", "700", mono=True)
+        body += t(IX, top + 112, f'"{cfg["role"]}"', sized(cfg["role"] + "  ", 14), "str", mono=True)
     elif ctx.theme == "browser":
         body += t(IX, top + 40, "@" + handle.lower(), 12.5, "t2", "600")
-        nw = len(cfg["name"]) * 36 * 0.54
+        nw = len(cfg["name"]) * sized(cfg["name"], 36) * 0.54
         body += f'<rect x="{IX - 5}.5" y="{top + 53}.5" width="{nw + 10:.0f}" height="40" rx="2" class="insp" stroke-width="1" stroke-dasharray="3 2"/>'
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 36), "t1", "700")
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 15), "ac", "600")
     elif ctx.theme == "sql":
         body += code(IX, top + 40, [("db> ", "ac"), ("SELECT ", "kw"), ("name, role ", "t1"), ("FROM ", "kw"), ("me;", "t1")], 13)
-        body += t(IX, top + 86, cfg["name"], name_size - 2, "ac", "800", mono=True)
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size - 2), "ac", "800", mono=True)
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "git":
         body += code(IX, top + 40, [("commit ", "t2"), (short_hash(handle), "hash"), (" (", "ref"), ("HEAD -> ", "head"), ("main", "br"), (")", "ref")], 13)
-        body += t(IX, top + 86, cfg["name"], name_size - 2, "ac", "800", mono=True)
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size - 2), "ac", "800", mono=True)
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "ide":
         body += t(IX, top + 40, "/** whoami */", 13, "cm", mono=True)
-        body += t(IX, top + 86, cfg["name"], 36, "fn", "700", mono=True)
-        body += t(IX, top + 112, f'"{cfg["role"]}"', 14, "str", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], 36), "fn", "700", mono=True)
+        body += t(IX, top + 112, f'"{cfg["role"]}"', sized(cfg["role"] + "  ", 14), "str", mono=True)
     elif ctx.theme == "vim":
         body += t(IX, top + 40, ":e README.md", 13, "t2", "700", mono=True)
-        body += t(IX, top + 86, cfg["name"], name_size, "ac", "800", mono=True)
-        body += f'<rect x="{IX}" y="{top + 98}" width="9" height="18" class="ac" fill-opacity=".85"/>'
-        body += t(IX, top + 112, cfg["role"], 15, "t1", "600", mono=True)
+        body += t(IX, top + 86, cfg["name"], sized(cfg["name"], name_size), "ac", "800", mono=True)
+        if not typing:  # on a band the text is as light as the cursor: only its outline
+            body += f'<rect x="{IX}" y="{top + 98}" width="9" height="18" class="{"bo" if band_body else "ac"}" fill-opacity=".85"/>'
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 15), "t1", "600", mono=True)
     elif ctx.theme == "notebook":
         body += t(IX, top + 40, "[*]:", 12.5, "t2", mono=True) + t(IX + 40, top + 40, "%whoami", 12.5, "kw", "700", mono=True)
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 36), "t1", "700")
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 15), "ac", "600")
     elif ctx.theme == "handheld":
         body += t(IX, top + 40, "▶ START", 12.5, "t2", "700", mono=True, extra='letter-spacing="2"')
-        body += t(IX, top + 84, cfg["name"], 32, "t1", "800", mono=True)
-        body += t(IX, top + 110, cfg["role"], 14, "ac", "700", mono=True)
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 32), "t1", "800", mono=True)
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 14), "ac", "700", mono=True)
     elif ctx.theme == "crt":
         body += t(IX, top + 40, "READY.", 16, "t2", mono=True)
         # the cursor is a tspan, so it follows the name whatever font the viewer has
-        name = t(IX, top + 86, cfg["name"], 40, "ac", "700", mono=True)
-        body += name[:-7] + '<tspan class="cur">█</tspan></text>'
-        body += ("<style>.cur{animation:cur 1.1s linear infinite}"  # CSS, so reduced motion can stop it
-                 "@keyframes cur{0%,33.333%{fill-opacity:1}66.667%,100%{fill-opacity:0}}"
-                 "@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>")
-        body += t(IX, top + 112, cfg["role"], 17, "t1", mono=True)
+        name = t(IX, top + 86, cfg["name"], sized(cfg["name"], 40), "ac", "700", mono=True)
+        body += name if typing else name[:-7] + '<tspan class="cur">█</tspan></text>'
+        body += "" if typing else (
+            "<style>.cur{animation:cur 1.1s linear infinite}"  # CSS, so reduced motion can stop it
+            "@keyframes cur{0%,33.333%{fill-opacity:1}66.667%,100%{fill-opacity:0}}"
+            "@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>")
+        body += t(IX, top + 112, cfg["role"], sized(cfg["role"], 17), "t1", mono=True)
     elif ctx.theme == "classic":
-        body += t(IX, top + 82, cfg["name"], 32, "t1", "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "700")
+        body += t(IX, top + 82 - lift, cfg["name"], sized(cfg["name"], 32), "t1", "700")
+        body += t(IX, top + 110 - lift, cfg["role"], sized(cfg["role"], 15), "ac", "700")
     else:  # win11, macos
         body += t(IX, top + 40, "@" + handle.lower(), 12.5, "t2", "600")
-        body += t(IX, top + 84, cfg["name"], 36, "t1", "600" if ctx.theme == "win11" else "700")
-        body += t(IX, top + 110, cfg["role"], 15, "ac", "600")
+        body += t(IX, top + 84, cfg["name"], sized(cfg["name"], 36), "t1", "600" if ctx.theme == "win11" else "700")
+        body += t(IX, top + 110, cfg["role"], sized(cfg["role"], 15), "ac", "600")
+    if typing:
+        size = typed_size(typing, {"crt": 17, "handheld": 14}.get(ctx.theme, 15), text_w - 20)
+        by_role = ctx.theme in ("win11", "macos", "browser", "notebook", "classic")  # their role has the accent
+        body += typed_text(IX, typing_y, typing, size, "t1", None if by_role else "600")
+    body += "</g>" if band_body else ""
     for i, line in enumerate(bio):
-        body += t(IX, top + 140 + i * 19, line, 14 if ctx.theme == "crt" else 13, "t1" if ctx.theme in ("classic", "handheld", "crt") else "t2",
+        body += t(IX, bio_y + i * 19, line, 14 if ctx.theme == "crt" else 13, "t1" if ctx.theme in ("classic", "handheld", "crt") else "t2",
                   mono=ctx.theme in ("vim", "crt", "sql"))
     body += draw_chips(pills, pills_y + 2, h=28, row_gap=6, size=12.5, pill=True, tcls="ac")
-    return {"header.svg": svg(W, h, f"{cfg['name']}: {cfg['role']}", body, defs)}
+    return {"header.svg": svg(W, h, f"{cfg['name']}: {cfg['role']}", body, defs, band_rules)}
+
+
+HEADER_ALT_LIMIT = 450  # characters, with the typed lines; the quality report warns over 500
 
 
 def header_readme(cfg):
-    return [image("header.svg", f"{cfg['name']}: {cfg['role']}. {cfg['bio']}")]
+    alt = f"{cfg['name']}: {cfg['role']}. {cfg['bio']}"
+    for i, line in enumerate(cfg["typing"]):  # as many as fit in a text that is still short to listen to
+        more = (" · " if i else " ") + " ".join(line.split())
+        if len(alt) + len(more) > HEADER_ALT_LIMIT:
+            break
+        alt += more
+    return [image("header.svg", alt)]
 
 
 HEADER_CARD = Card(
@@ -257,6 +315,13 @@ HEADER_CARD = Card(
         "role": {"type": "string", "description": "One line under the name."},
         "bio": {"type": "string", "description": "Two or three short sentences, about 180 characters."},
         "pills": {"type": "array", "items": {"type": "string"}, "description": "4 to 6 short tags under the bio."},
+        "header_style": {"type": "string", "enum": list(HEADER_STYLES), "default": "default",
+                         "description": "Band behind the name with a gradient of the theme's accent: wave, slice or "
+                                        "rounded. default draws none."},
+        "typing": {"type": "array", "default": [], "maxItems": TYPING_LINES,
+                   "items": {"type": "string", "pattern": r"^[^\x00-\x1f]*[^\s\x00-\x1f][^\x00-\x1f]*$"},
+                   "description": "Short lines, 40 characters at most, typed one at a time under the role. With reduced "
+                                  "motion only the first one is shown."},
         "portrait": {"type": ["string", "null"], "default": None,
                      "description": "Image for the right side: a path from the root of the repository."},
         "portrait_frames": {"type": ["string", "null"], "default": None,

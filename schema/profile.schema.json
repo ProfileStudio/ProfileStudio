@@ -403,6 +403,27 @@
       },
       "description": "4 to 6 short tags under the bio."
     },
+    "header_style": {
+      "type": "string",
+      "enum": [
+        "default",
+        "wave",
+        "slice",
+        "rounded"
+      ],
+      "default": "default",
+      "description": "Band behind the name with a gradient of the theme's accent: wave, slice or rounded. default draws none."
+    },
+    "typing": {
+      "type": "array",
+      "default": [],
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\x00-\\x1f]*[^\\s\\x00-\\x1f][^\\x00-\\x1f]*$"
+      },
+      "description": "Short lines, 40 characters at most, typed one at a time under the role. With reduced motion only the first one is shown."
+    },
     "portrait": {
       "type": [
         "string",
@@ -728,6 +749,22 @@
       ],
       "default": false,
       "description": "Card with your commits by hour and weekday, in \"timezone\", and the main languages of those repositories. From your public repositories. It shows when you usually work."
+    },
+    "footer": {
+      "default": false,
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[^\\x00-\\x1f]*[^\\s\\x00-\\x1f][^\\x00-\\x1f]*$"
+        }
+      ],
+      "description": "Closing banner that matches header_style: true shows the name, a text shows that text. Both add the address of the profile."
     }
   }
 }
