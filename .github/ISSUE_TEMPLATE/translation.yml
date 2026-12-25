@@ -1,0 +1,42 @@
+name: Translation
+description: Propose or fix a translation of the card texts or of the documentation.
+labels: ["area: i18n"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The card texts are in `profilestudio/strings.py`, currently in English and Spanish. The
+        documentation in `README.es.md` is in Spanish. Tell us which text you want to translate or fix.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Spanish (fix or review)
+        - Another language
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: What to translate
+      options:
+        - Card texts (profilestudio/strings.py)
+        - Documentation (README or reference files)
+        - Fix an existing translation
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The text as it is now, the text you propose, and where it appears.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I checked that the translation uses neutral Spanish with tuteo, if it is in Spanish.
+          required: true

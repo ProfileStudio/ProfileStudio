@@ -281,6 +281,11 @@ schema/profile.schema.json               JSON Schema of profile.json, written by
 tests/                                   test suite; see CONTRIBUTING.md
 ```
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the generator, themes and tests, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md),
+[SECURITY.md](SECURITY.md) (report vulnerabilities privately), [AI_POLICY.md](AI_POLICY.md) and the [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 Walther Mora Rivera. Built with Claude Code.

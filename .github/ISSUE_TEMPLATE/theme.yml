@@ -1,0 +1,41 @@
+name: Theme proposal
+description: Propose a new official theme for the generator.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Official themes are the ones in `THEMES` in `profilestudio/themes.py`. Read the theme policy in
+        [CONTRIBUTING.md](https://github.com/ProfileStudio/ProfileStudio/blob/main/CONTRIBUTING.md#themes)
+        first. A look that you only want for yourself can be shared as a `profile.json` configuration in
+        the Discussions instead.
+  - type: input
+    id: theme-name
+    attributes:
+      label: Proposed theme name
+      description: One lowercase word, not already in `THEMES`.
+    validations:
+      required: true
+  - type: textarea
+    id: inspiration
+    attributes:
+      label: What the look is based on
+      description: The tool or system it imitates, and why it is worth a place in the project. Do not copy logos or trademarked artwork.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots in light and dark mode
+      description: A generated profile with this theme, in both modes (drag the images here).
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I read the theme policy in CONTRIBUTING.md.
+          required: true
+        - label: I can open a pull request that adds the theme with its snapshot references and passes `python -m unittest`.
+          required: true
