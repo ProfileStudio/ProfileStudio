@@ -1,0 +1,47 @@
+name: Theme proposal
+description: Propose a new official theme for the generator.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A theme proposal describes an idea. You do not need code or a pull request to open it. Official
+        themes are the ones in `THEMES` in `profilestudio/themes.py`; read the theme policy in
+        [CONTRIBUTING.md](https://github.com/ProfileStudio/ProfileStudio/blob/main/CONTRIBUTING.md#themes)
+        first. A look that you only want for yourself can be shared as a `profile.json` configuration in
+        Discussions instead.
+  - type: input
+    id: theme-name
+    attributes:
+      label: Proposed theme name
+      description: One lowercase word, not already in `THEMES`.
+    validations:
+      required: true
+  - type: textarea
+    id: inspiration
+    attributes:
+      label: What the look is based on
+      description: The tool or system it imitates, and why it is worth a place in the project. Do not copy logos or trademarked artwork.
+    validations:
+      required: true
+  - type: textarea
+    id: colors
+    attributes:
+      label: Colors
+      description: |
+        The main colors in light mode and in dark mode, as hex values if you have them. If the theme uses a
+        single palette for both modes, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Visual reference or sketch (optional)
+      description: A screenshot of the look you have in mind, or a sketch. Drag the image here if you have one.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I read the theme policy in CONTRIBUTING.md.
+          required: true

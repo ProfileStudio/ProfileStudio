@@ -1,0 +1,75 @@
+name: Bug report
+description: Something does not work as the documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a bug. Search the existing issues first.
+        Do not paste a token, a password or a private key anywhere in this form. Remove any token from
+        the `profile.json` fragment and from the logs before you paste them.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: The `version` in `plugin/.claude-plugin/plugin.json`, or the commit if you run from `main`.
+      placeholder: "1.8.0"
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      description: The output of `python --version`.
+      placeholder: "3.12.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - GitHub Actions runner
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Open ...
+    validations:
+      required: true
+  - type: textarea
+    id: profile-json
+    attributes:
+      label: profile.json fragment
+      description: The smallest part of `data/profile.json` that shows the bug. Remove tokens, emails and private links.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or error message
+      description: The text the generator printed. Remove any token.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues and found no duplicate.
+          required: true
+        - label: I removed every token, password and private key from this report.
+          required: true

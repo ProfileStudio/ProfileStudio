@@ -293,6 +293,12 @@ schema/profile.schema.json               JSON Schema de profile.json, creado por
 tests/                                   pruebas; consulta CONTRIBUTING.md (en inglés)
 ```
 
+## Contribuir
+
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés) para el generador, los temas y las pruebas, y
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md) (informa de vulnerabilidades en privado),
+[AI_POLICY.md](AI_POLICY.md) y el [CHANGELOG.md](CHANGELOG.md).
+
 ## Licencia
 
 [MIT](LICENSE) © 2026 Walther Mora Rivera. Hecho con Claude Code.

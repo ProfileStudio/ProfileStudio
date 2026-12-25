@@ -69,6 +69,41 @@ there. Import names from other modules with `from .module import name`. Give top
 other module uses (`TALKS_CARD`, `build_talks`). Read shared values through `ctx`, without `global`.
 Only the standard library, and nothing newer than Python 3.9.
 
+## Themes
+
+A theme is a look for every card: its window, colors, shapes and CSS. The generator only knows the
+themes listed in `THEMES` in `profilestudio/themes.py`; the `theme` key of `profile.json` accepts only
+those names, and its schema is generated from that list.
+
+**Official themes** are the ones in `THEMES`. The maintainers review, test and maintain them, and
+they appear in the README and in the snapshot tests. Adding one changes the generator, so it is done in
+a pull request. A **theme proposal issue** only describes the idea: no code is needed yet, and the
+maintainers decide whether it is worth building. The points below are what the **pull request** must
+include (not the issue):
+
+1. Its entry in `profilestudio/themes.py`: the name in `THEMES`, its CSS in `STYLES` (with `@AL@` and
+   `@AD@` for the accent in light and dark, as the other themes), and its default accent in
+   `DEFAULT_ACCENT`. A new accent goes in `ACCENTS` as a light and a dark value. Any code that tests
+   `ctx.theme` (`grep -rn "ctx.theme" profilestudio/`) must also handle the new name.
+2. Its name in the snapshot test list `ADAPTIVE_THEMES` (light and dark rules in one CSS) or
+   `FIXED_THEMES` (one palette for both), in `tests/snapshots.py`.
+3. The regenerated references, `python -m tests.update_snapshots`, reviewed in the diff.
+4. The generated schema: `python tools/build_schema.py`.
+5. The checks below, and, for a visual change, screenshots of a generated profile in light and dark mode
+   (open `preview.html` from the generated folder, with `theme_overrides.color_scheme` set to `light`
+   and then `dark` in `profile.json`).
+6. The README theme count and list in `README.md` and `README.es.md`.
+
+The checks a theme must pass: `python -m unittest` (the snapshot tests check that the theme list is
+complete, that adaptive themes carry light and dark rules and that fixed themes have one palette; the
+layout tests check text widths in cards), and `python tools/build_generator.py --check`.
+
+**Community themes** are not code in this repository. There is no way to load a theme from another
+file, so a look that is not official can only be shared as a `profile.json` configuration: `accent`,
+and `theme_overrides` (see `plugin/skills/github-profile/reference/configuration.md`), with its `css`
+key. Share those in Discussions, not as pull requests. If a community look deserves to be official,
+open a theme proposal issue; the maintainers decide whether it is added.
+
 ## Releases and the GitHub Action
 
 `action.yml` and `action/refresh.py` are the Action users call as `ProfileStudio/ProfileStudio@v2`.
@@ -138,3 +173,10 @@ Running the tests never writes them. Text references (`theme-*` and the variants
 the files that differ from their theme) show what changed; `large-*` folders keep one SHA-256 per
 file. A new card option needs a scenario in `tests/snapshots.py`, and a new GitHub request needs its
 answer in the fixtures; the run names the missing path.
+
+## Issues, pull requests and conduct
+
+Use the issue forms: bug, feature, theme proposal and translation. The pull request template lists
+the checks above. Before you open a pull request, read [AI_POLICY.md](AI_POLICY.md) if you used an
+AI tool, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Report vulnerabilities as described in
+[SECURITY.md](SECURITY.md), never in a public issue. Release notes are in [CHANGELOG.md](CHANGELOG.md).
